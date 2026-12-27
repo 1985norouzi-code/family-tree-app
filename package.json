@@ -4,6 +4,6 @@
   "version": "1.0.0",
   "description": "Persian RTL multi-user family tree PWA backed by Supabase",
   "scripts": {
-    "test": "node --check app.js && node --check gedcom.js && node --check sw.js && node tests/run-tests.js"
+    "test": "node --check app.js && node --check gedcom.js && node --check ui-helpers.js && node --check sw.js && node tests/run-tests.js"
   }
 }
