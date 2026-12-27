@@ -1,0 +1,15 @@
+{
+  "name": "شجره‌ی خانواده",
+  "short_name": "شجره",
+  "description": "درخت مشترک و چندکاربره‌ی خانواده",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f2e7",
+  "theme_color": "#17603a",
+  "icons": [
+    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

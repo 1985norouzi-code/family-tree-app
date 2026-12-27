@@ -1,0 +1,9 @@
+{
+  "name": "norouz-family-tree-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Persian RTL multi-user family tree PWA backed by Supabase",
+  "scripts": {
+    "test": "node --check app.js && node --check gedcom.js && node --check sw.js && node tests/run-tests.js"
+  }
+}

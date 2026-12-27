@@ -1,0 +1,16 @@
+# تنظیمات محلی/استقرار؛ کلید publishable در config.example.js نیست و مقدار واقعی جدا وارد می‌شود.
+config.js
+.env
+.env.*
+!.env.example
+
+# پشتیبان‌ها و خروجی‌های واقعی خانواده نباید وارد Git شوند.
+*.ged
+!sample-family-tree.ged
+backups/
+exports/
+*.dump
+*.backup
+
+node_modules/
+.DS_Store

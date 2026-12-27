@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17603a">
+<title>شجره‌ی خانواده</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{--green:#17603a;--green2:#22804e;--cream:#f7f2e7;--card:#fff;--ink:#203028;--muted:#6b7a70;--line:#dfe7df;--gold:#c79a3b;--danger:#b3261e;--warn:#fff8e6}
+*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--cream);color:var(--ink)}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:11px 16px;background:var(--green);color:#fff;font-weight:700}
+button.secondary{background:#e8efe9;color:var(--green)}button.ghost{background:transparent;color:var(--green);border:1px solid var(--line)}button.danger{background:var(--danger)}button:disabled{opacity:.55;cursor:not-allowed}
+input,select,textarea{width:100%;padding:12px;border:1px solid #cfdacf;border-radius:12px;background:#fff;margin-top:6px}
+label{font-size:14px;font-weight:700}.wrap{max-width:1180px;margin:auto;padding:18px}
+.hero{background:linear-gradient(135deg,#123f27,#22804e);color:#fff;border-radius:24px;padding:26px;margin:14px 0;box-shadow:0 12px 30px #17603a33}
+.hero h1{margin:0 0 8px;font-size:34px}.hero p{margin:0;line-height:1.9;opacity:.94}
+.badge{display:inline-block;background:#ffffff22;border:1px solid #ffffff55;padding:5px 10px;border-radius:999px;font-size:13px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 6px 20px #2030280d}
+.login{max-width:520px;margin:28px auto}.hint{background:var(--warn);border:1px solid #ecd9a8;border-radius:14px;padding:13px;line-height:2;font-size:14px}
+.topbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.tabs button{background:#e8efe9;color:var(--green)}.tabs button.active{background:var(--green);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}.stat{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px}.stat b{font-size:28px;color:var(--green);display:block}
+.tree{display:flex;gap:18px;overflow-x:auto;padding:8px 2px 18px}.generation{min-width:230px}.generation h3{text-align:center;color:var(--green)}
+.person{background:#fff;border:2px solid var(--line);border-radius:18px;padding:15px;margin:12px 0;cursor:pointer;transition:.15s}.person:hover,.person.selected{border-color:var(--green2);transform:translateY(-2px)}
+.person .name{font-weight:800;font-size:18px}.person .meta{color:var(--muted);font-size:13px;margin-top:6px;line-height:1.8}
+.avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#e2f0e6;font-size:25px;margin-bottom:9px}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+table{width:100%;border-collapse:collapse}th,td{padding:11px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}th{color:var(--green)}
+.notice{border-right:5px solid var(--gold);background:#fffaf0;padding:14px;border-radius:12px;line-height:2}.hidden{display:none!important}
+.detail ul{line-height:2.1;padding-right:20px}.small{color:var(--muted);font-size:13px;line-height:1.9}.error{color:var(--danger);line-height:1.9}.ok{color:var(--green);line-height:1.9}
+.check{display:flex;gap:8px;align-items:center}.check input{width:auto;margin:0}code{direction:ltr;unicode-bidi:embed}
+@media(max-width:640px){.hero h1{font-size:27px}.wrap{padding:12px}.generation{min-width:205px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section class="hero">
+    <span class="badge" id="modeBadge">درخت مشترک خانواده</span>
+    <h1>🌳 شجره‌ی خانواده</h1>
+    <p>یک درخت مشترک و یک دیتابیس مرکزی؛ مدیر برای بستگان حساب می‌سازد و هرکس فقط شاخه‌ی تعیین‌شده‌ی خودش را کامل می‌کند.</p>
+  </section>
+
+  <div id="globalMessage" class="notice hidden" role="status"></div>
+
+  <section id="loginView" class="card login">
+    <h2>ورود به خانواده</h2>
+    <p class="small">حساب‌ها را مدیر خانواده می‌سازد. با ایمیل یا نام کاربری و رمز خودت وارد شو؛ ثبت‌نام عمومی وجود ندارد.</p>
+    <form id="loginForm">
+      <p><label>ایمیل یا نام کاربری<input id="loginId" autocomplete="username" required dir="ltr"></label></p>
+      <p><label>رمز عبور<input id="password" type="password" autocomplete="current-password" required></label></p>
+      <button id="loginBtn" style="width:100%">ورود</button>
+    </form>
+    <p id="loginError" class="error"></p>
+    <div class="hint">
+      <b>حالت نمایش جدا از اطلاعات واقعی است.</b><br>
+      اگر فقط می‌خواهی ظاهر برنامه را با آدم‌های ساختگی ببینی، دکمه‌ی زیر را بزن. در حالت نمایش هیچ اطلاعاتی به Supabase فرستاده نمی‌شود.
+      <div class="actions"><button type="button" id="demoBtn" class="secondary">مشاهده‌ی نمونه‌ی ساختگی</button></div>
+    </div>
+  </section>
+
+  <section id="appView" class="hidden">
+    <div class="topbar">
+      <div><h2 id="welcome" style="margin:0"></h2><div id="roleText" class="small"></div></div>
+      <div class="actions" style="margin:0">
+        <button class="secondary" id="refreshBtn">تازه‌سازی</button>
+        <button class="secondary" id="exportBtn">خروجی GEDCOM</button>
+        <button class="ghost" id="logoutBtn">خروج</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b id="statPeople">۰</b>نفر در درخت</div>
+      <div class="stat"><b id="statGenerations">۰</b>نسل</div>
+      <div class="stat"><b id="statFamilies">۰</b>خانواده / ازدواج</div>
+      <div class="stat"><b id="statUsers">۰</b>حساب قابل مشاهده</div>
+    </div>
+
+    <nav class="tabs" aria-label="بخش‌های برنامه">
+      <button data-tab="tree" class="active">درخت خانواده</button>
+      <button data-tab="people">افراد و جست‌وجو</button>
+      <button data-tab="person" id="personTab">افزودن / ویرایش شخص</button>
+      <button data-tab="link" id="linkTab">پیوند فرزند موجود</button>
+      <button data-tab="requests" id="requestsTab">درخواست‌های تغییر</button>
+      <button data-tab="users" id="usersTab">مدیریت کاربران</button>
+      <button data-tab="audit" id="auditTab">تاریخچه</button>
+    </nav>
+
+    <section id="tab-tree" class="tab card">
+      <h2>درخت مشترک خانواده</h2>
+      <p class="small">روی هر نفر بزن تا والدین، همسرها، فرزندان و خواهر و برادرهایش را ببینی.</p>
+      <div id="tree" class="tree"></div>
+      <div id="detail" class="detail notice">یک نفر را از درخت انتخاب کن.</div>
+    </section>
+
+    <section id="tab-people" class="tab card hidden">
+      <h2>افراد خانواده</h2>
+      <input id="search" placeholder="جست‌وجوی نام، نام خانوادگی یا مکان...">
+      <div id="peopleList" class="grid" style="margin-top:16px"></div>
+    </section>
+
+    <section id="tab-person" class="tab card hidden">
+      <h2 id="personFormTitle">افزودن شخص به همان درخت</h2>
+      <p class="small" id="personFormHelp"></p>
+      <form id="personForm">
+        <input type="hidden" name="id">
+        <div class="formgrid">
+          <label>نام<input name="first_name" required></label>
+          <label>نام خانوادگی<input name="last_name"></label>
+          <label>جنسیت<select name="gender"><option value="M">مرد</option><option value="F">زن</option><option value="U">نامشخص</option></select></label>
+          <label class="check"><input type="checkbox" name="is_living" checked> در قید حیات است</label>
+          <label>تاریخ تولد شمسی<input name="birth_date_persian" placeholder="مثلاً ۱۳۶۴/۰۱/۰۱ یا فقط ۱۳۶۴"></label>
+          <label>تاریخ تولد میلادی<input name="birth_date" type="date" dir="ltr"></label>
+          <label>محل تولد<input name="birth_place"></label>
+          <label>تاریخ فوت شمسی<input name="death_date_persian" placeholder="مثلاً ۱۴۰۰/۰۲/۰۳"></label>
+          <label>تاریخ فوت میلادی<input name="death_date" type="date" dir="ltr"></label>
+          <label>محل فوت<input name="death_place"></label>
+          <label>پدر / والد اول<select name="father_id" id="fatherSelect"></select></label>
+          <label>رابطه با والد اول<select name="relation_to_father">
+            <option value="biological">زیستی</option><option value="step">ناپدری</option>
+            <option value="adoptive">فرزندخواندگی</option><option value="foster">سرپرستی موقت</option></select></label>
+          <label>مادر / والد دوم<select name="mother_id" id="motherSelect"></select></label>
+          <label>رابطه با والد دوم<select name="relation_to_mother">
+            <option value="biological">زیستی</option><option value="step">نامادری</option>
+            <option value="adoptive">فرزندخواندگی</option><option value="foster">سرپرستی موقت</option></select></label>
+          <label>همسر<select name="spouse_id" id="spouseSelect"></select></label>
+          <label>تاریخ ازدواج شمسی<input name="marriage_date_persian"></label>
+          <label>تاریخ ازدواج میلادی<input name="marriage_date" type="date" dir="ltr"></label>
+          <label>محل ازدواج<input name="marriage_place"></label>
+        </div>
+        <p><label>یادداشت<textarea name="note" rows="3" placeholder="شهر، شغل، خاطره یا توضیح مهم"></textarea></label></p>
+        <div class="actions">
+          <button id="savePersonBtn">ثبت در درخت مشترک</button>
+          <button type="button" class="secondary" id="clearPersonBtn">فرم تازه</button>
+          <button type="button" class="danger hidden" id="deletePersonBtn">حذف / درخواست حذف</button>
+        </div>
+        <p id="personMessage" class="ok"></p>
+      </form>
+    </section>
+
+    <section id="tab-link" class="tab card hidden">
+      <h2>پیوند دادن فرزند موجود به خانواده</h2>
+      <p class="small">برای وقتی شخص و خانواده هر دو قبلاً ثبت شده‌اند. نوع رابطه با هر والد جدا تعیین می‌شود.</p>
+      <form id="linkForm">
+        <div class="formgrid">
+          <label>خانواده<select name="family_id" id="familySelect" required></select></label>
+          <label>فرزند<select name="child_id" id="childSelect" required></select></label>
+          <label>رابطه با والد اول<select name="relation_to_partner1">
+            <option value="biological">زیستی</option><option value="step">ناتنی</option>
+            <option value="adoptive">فرزندخواندگی</option><option value="foster">سرپرستی موقت</option></select></label>
+          <label>رابطه با والد دوم<select name="relation_to_partner2">
+            <option value="biological">زیستی</option><option value="step">ناتنی</option>
+            <option value="adoptive">فرزندخواندگی</option><option value="foster">سرپرستی موقت</option></select></label>
+        </div>
+        <div class="actions"><button>ثبت پیوند</button></div>
+        <p id="linkMessage" class="ok"></p>
+      </form>
+    </section>
+
+    <section id="tab-requests" class="tab card hidden">
+      <h2>درخواست‌های تغییر</h2>
+      <p class="small">مشارکت‌کننده تغییر را پیشنهاد می‌دهد و مدیر آن را تأیید یا رد می‌کند.</p>
+      <div id="requestsList"></div>
+    </section>
+
+    <section id="tab-users" class="tab card hidden">
+      <h2>کاربران خانواده</h2>
+      <p class="notice">برای ساخت حساب تازه، مدیر اول در Supabase Dashboard بخش Authentication یک کاربر می‌سازد. پروفایل او اینجا غیرفعال ظاهر می‌شود؛ بعد نقش، شخص و شاخه‌اش را تعیین و فعالش کن. رمز هیچ‌وقت داخل این برنامه یا دیتابیس خانواده ذخیره نمی‌شود.</p>
+      <div style="overflow-x:auto">
+        <table><thead><tr><th>نام کاربری</th><th>نام</th><th>نقش</th><th>شخص</th><th>شروع شاخه</th><th>فعال</th><th></th></tr></thead>
+        <tbody id="usersBody"></tbody></table>
+      </div>
+      <p id="usersMessage" class="ok"></p>
+    </section>
+
+    <section id="tab-audit" class="tab card hidden">
+      <h2>تاریخچه‌ی تغییرات</h2>
+      <p class="small">فقط مدیر این بخش را می‌بیند.</p>
+      <div id="auditList"></div>
+    </section>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="gedcom.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

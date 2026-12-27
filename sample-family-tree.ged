@@ -1,0 +1,102 @@
+﻿0 HEAD
+1 SOUR NorouzFamilyTree
+2 NAME Norouz Family Tree
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME علی /نمونه/
+2 GIVN علی
+2 SURN نمونه
+1 SEX M
+1 BIRT
+2 NOTE سال تولد (سال واردشده، احتمالاً شمسی): 1310
+1 DEAT
+2 NOTE سال فوت (سال واردشده، احتمالاً شمسی): 1380
+1 FAMS @F1@
+1 NOTE پدربزرگ نمونه
+0 @I2@ INDI
+1 NAME فاطمه /نمونه/
+2 GIVN فاطمه
+2 SURN نمونه
+1 SEX F
+1 BIRT
+2 NOTE سال تولد (سال واردشده، احتمالاً شمسی): 1315
+1 DEAT
+2 NOTE سال فوت (سال واردشده، احتمالاً شمسی): 1390
+1 FAMS @F1@
+1 NOTE مادربزرگ نمونه
+0 @I3@ INDI
+1 NAME رضا /نمونه/
+2 GIVN رضا
+2 SURN نمونه
+1 SEX M
+1 BIRT
+2 NOTE سال تولد (سال واردشده، احتمالاً شمسی): 1340
+1 FAMC @F1@
+1 FAMS @F2@
+0 @I4@ INDI
+1 NAME مریم /نمونه/
+2 GIVN مریم
+2 SURN نمونه
+1 SEX F
+1 BIRT
+2 NOTE سال تولد (سال واردشده، احتمالاً شمسی): 1345
+1 FAMC @F1@
+1 FAMS @F3@
+0 @I5@ INDI
+1 NAME زهرا /نمونه/
+2 GIVN زهرا
+2 SURN نمونه
+1 SEX F
+1 BIRT
+2 NOTE سال تولد (سال واردشده، احتمالاً شمسی): 1344
+1 FAMS @F2@
+0 @I6@ INDI
+1 NAME حسن /نمونه/
+2 GIVN حسن
+2 SURN نمونه
+1 SEX M
+1 BIRT
+2 NOTE سال تولد (سال واردشده، احتمالاً شمسی): 1342
+1 FAMS @F3@
+0 @I7@ INDI
+1 NAME امیر /نمونه/
+2 GIVN امیر
+2 SURN نمونه
+1 SEX M
+1 BIRT
+2 NOTE سال تولد (سال واردشده، احتمالاً شمسی): 1370
+1 FAMC @F2@
+0 @I8@ INDI
+1 NAME سارا /نمونه/
+2 GIVN سارا
+2 SURN نمونه
+1 SEX F
+1 BIRT
+2 NOTE سال تولد (سال واردشده، احتمالاً شمسی): 1375
+1 FAMC @F2@
+0 @I9@ INDI
+1 NAME کیان /نمونه/
+2 GIVN کیان
+2 SURN نمونه
+1 SEX M
+1 BIRT
+2 NOTE سال تولد (سال واردشده، احتمالاً شمسی): 1372
+1 FAMC @F3@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 CHIL @I3@
+1 CHIL @I4@
+0 @F2@ FAM
+1 HUSB @I3@
+1 WIFE @I5@
+1 CHIL @I7@
+1 CHIL @I8@
+0 @F3@ FAM
+1 HUSB @I6@
+1 WIFE @I4@
+1 CHIL @I9@
+0 TRLR
