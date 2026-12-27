@@ -55,3 +55,64 @@ assert.doesNotMatch(configExample, /sb_secret_|service_role/i);
 
 console.log('All family-tree checks passed.');
 console.log(`GEDCOM: ${validation.defined} records, ${validation.referenced} referenced xrefs.`);
+
+// Duplicate-name labels, searchable filtering, and expandable-tree logic.
+const { personLabel, filterPeople, buildTreeModel, normalizeSearch } = require('../ui-helpers.js');
+const duplicatePersons = [
+  {id:'g1',first_name:'نوروز',last_name:'نوروزی',gender:'M',birth_date_persian:'۱۳۰۰',death_date_persian:'۱۳۷۰'},
+  {id:'gm',first_name:'مریم',last_name:'نوروزی',gender:'F',birth_date:'1930-01-01'},
+  {id:'dad',first_name:'داوود',last_name:'نوروزی',gender:'M'},
+  {id:'n1',first_name:'نوروز',last_name:'نوروزی',gender:'M',birth_date_persian:'۱۳۶۴/۰۱/۰۱'},
+  {id:'n2',first_name:'نوروز',last_name:'نوروزی',gender:'M'},
+  {id:'wife',first_name:'مریم',last_name:'نوروزی',gender:'F',birth_date_persian:'۱۳۶۸'},
+  {id:'son',first_name:'داوود',last_name:'نوروزی',gender:'M',birth_date_persian:'۱۳۹۵'}
+];
+const duplicateFamilies = [
+  {id:'df1',partner1_id:'g1',partner2_id:'gm'},
+  {id:'df2',partner1_id:'dad',partner2_id:null},
+  {id:'df3',partner1_id:'n1',partner2_id:'wife'},
+  {id:'df4',partner1_id:'n2',partner2_id:null}
+];
+const duplicateLinks = [
+  {family_id:'df1',child_id:'dad',relation_to_partner1:'biological',relation_to_partner2:'biological'},
+  {family_id:'df2',child_id:'n1',relation_to_partner1:'biological',relation_to_partner2:'biological'},
+  {family_id:'df2',child_id:'n2',relation_to_partner1:'biological',relation_to_partner2:'biological'},
+  {family_id:'df3',child_id:'son',relation_to_partner1:'biological',relation_to_partner2:'biological'},
+  // Intermarriage/duplicate branch: son also linked under n2 to exercise duplicate safeguards.
+  {family_id:'df4',child_id:'son',relation_to_partner1:'step',relation_to_partner2:'biological'}
+];
+const duplicateContext = {persons:duplicatePersons,families:duplicateFamilies,familyChildren:duplicateLinks};
+assert.match(personLabel(duplicatePersons[0], duplicateContext), /نوروز نوروزی — تولد ۱۳۰۰؛ فوت ۱۳۷۰/);
+assert.match(personLabel(duplicatePersons[3], duplicateContext), /تولد ۱۳۶۴\/۰۱\/۰۱/);
+assert.match(personLabel(duplicatePersons[4], duplicateContext), /تولد نامشخص؛ فرزند داوود نوروزی/);
+assert.equal(normalizeSearch('نوروز ۱۳۶۴'), 'نوروز 1364');
+assert.equal(filterPeople(duplicatePersons, 'نوروز 1364', duplicateContext)[0].id, 'n1');
+assert.equal(filterPeople(duplicatePersons, 'مریم 1930', duplicateContext)[0].id, 'gm');
+assert.equal(filterPeople(duplicatePersons, 'نوروز', duplicateContext).length, 7);
+const manyPeople = Array.from({length:600}, (_,i)=>({id:`m${i}`,first_name:'نوروز',last_name:'نوروزی',birth_date_persian:String(1300+i)}));
+assert.equal(filterPeople(manyPeople, 'نوروز 1899', {persons:manyPeople,families:[],familyChildren:[]})[0].id, 'm599');
+
+const initialTree = buildTreeModel(duplicateContext, {defaultDepth:1});
+assert.equal(initialTree.roots.length, 1);
+assert.equal(initialTree.roots[0].personId, 'g1');
+assert.deepEqual(initialTree.roots[0].spouseIds, ['gm']);
+assert.equal(initialTree.roots[0].childGroups[0].children[0].personId, 'dad');
+assert.equal(initialTree.roots[0].childGroups[0].children[0].collapsed, true);
+const expandedTree = buildTreeModel(duplicateContext, {defaultDepth:1, expandedKeys:['dad','n1','n2']});
+const dadNode = expandedTree.roots[0].childGroups[0].children[0];
+assert.deepEqual(dadNode.childGroups[0].children.map(node=>node.personId), ['n1','n2']);
+assert.equal(dadNode.childGroups[0].children[1].childGroups[0].children[0].duplicate, true);
+const collapsedTree = buildTreeModel(duplicateContext, {expandAll:true, collapsedKeys:['g1']});
+assert.equal(collapsedTree.roots[0].collapsed, true);
+assert.equal(collapsedTree.roots[0].childGroups.length, 0);
+assert.ok(initialTree.allExpandableKeys.includes('n1'));
+
+const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+assert.match(indexHtml, /id="fatherSelect" data-combo="father_id"/);
+assert.match(indexHtml, /جست‌وجوی نام یا تاریخ تولد همسر/);
+assert.match(indexHtml, /id="expandTreeBtn"/);
+assert.match(indexHtml, /ui-helpers\.js/);
+assert.match(app, /setComboItems\(\$\('#spouseSelect'\)/);
+assert.match(app, /data-tree-toggle/);
+assert.match(app, /profilePersonCombo/);
+console.log('Duplicate labels, combobox filtering, and tree model checks passed.');
