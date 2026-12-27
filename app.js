@@ -33,6 +33,8 @@ let profilesError = '';
 let changeRequests = [];
 let auditRows = [];
 let selectedId = null;
+let sessionPersonId = null;
+let kinshipTargetId = undefined;
 let expandedTreeKeys = new Set();
 let collapsedTreeKeys = new Set();
 let expandAllTree = false;
@@ -47,16 +49,29 @@ const demoPersons = [
   {id:'demo-3',first_name:'رضا',last_name:'نمونه',gender:'M',birth_date_persian:'۱۳۴۰',is_living:true},
   {id:'demo-4',first_name:'مریم',last_name:'نمونه',gender:'F',birth_date_persian:'۱۳۴۵',is_living:true},
   {id:'demo-5',first_name:'زهرا',last_name:'نمونه',gender:'F',birth_date_persian:'۱۳۴۴',is_living:true},
-  {id:'demo-6',first_name:'امیر',last_name:'نمونه',gender:'M',birth_date_persian:'۱۳۷۰',is_living:true}
+  {id:'demo-6',first_name:'امیر',last_name:'نمونه',gender:'M',birth_date_persian:'۱۳۷۰',is_living:true},
+  {id:'demo-7',first_name:'پارسا',last_name:'نمونه',gender:'M',birth_date_persian:'۱۳۹۲',is_living:true,note:'پسر مریم؛ خواهرزاده‌ی رضا'},
+  {id:'demo-8',first_name:'کریم',last_name:'نمونه',gender:'M',birth_date_persian:'۱۳۳۸',is_living:true,note:'پدر زهرا؛ پدرخانوم رضا'},
+  {id:'demo-9',first_name:'لیلا',last_name:'نمونه',gender:'F',birth_date_persian:'۱۳۴۲',is_living:true,note:'مادر زهرا؛ مادرخانوم رضا'},
+  {id:'demo-10',first_name:'سارا',last_name:'نمونه',gender:'F',birth_date_persian:'۱۳۶۸',is_living:true},
+  {id:'demo-11',first_name:'مهدی',last_name:'نمونه',gender:'M',birth_date_persian:'۱۳۶۲',is_living:true,note:'همسر مریم؛ شوهرخواهر رضا'},
+  {id:'demo-12',first_name:'نیما',last_name:'نمونه',gender:'M',birth_date_persian:'۱۳۸۸',is_living:true,note:'فرزند زهرا از ازدواج قبلی؛ ناپسری رضا'}
 ];
 const demoFamilies = [
   {id:'demo-f1',partner1_id:'demo-1',partner2_id:'demo-2'},
-  {id:'demo-f2',partner1_id:'demo-3',partner2_id:'demo-5'}
+  {id:'demo-f2',partner1_id:'demo-3',partner2_id:'demo-5'},
+  {id:'demo-f3',partner1_id:'demo-11',partner2_id:'demo-4'},
+  {id:'demo-f4',partner1_id:'demo-8',partner2_id:'demo-9'},
+  {id:'demo-f5',partner1_id:'demo-5',partner2_id:null}
 ];
 const demoLinks = [
   {family_id:'demo-f1',child_id:'demo-3',relation_to_partner1:'biological',relation_to_partner2:'biological'},
   {family_id:'demo-f1',child_id:'demo-4',relation_to_partner1:'biological',relation_to_partner2:'biological'},
-  {family_id:'demo-f2',child_id:'demo-6',relation_to_partner1:'biological',relation_to_partner2:'biological'}
+  {family_id:'demo-f2',child_id:'demo-6',relation_to_partner1:'biological',relation_to_partner2:'biological'},
+  {family_id:'demo-f2',child_id:'demo-10',relation_to_partner1:'biological',relation_to_partner2:'biological'},
+  {family_id:'demo-f3',child_id:'demo-7',relation_to_partner1:'biological',relation_to_partner2:'biological'},
+  {family_id:'demo-f4',child_id:'demo-5',relation_to_partner1:'biological',relation_to_partner2:'biological'},
+  {family_id:'demo-f5',child_id:'demo-12',relation_to_partner1:'biological',relation_to_partner2:'biological'}
 ];
 
 function escapeHtml(value) {
@@ -220,7 +235,7 @@ $('#demoBtn').addEventListener('click', async () => {
   showGlobal('حالت نمایش است: آدم‌ها ساختگی‌اند و هیچ تغییری در دیتابیس واقعی ذخیره نمی‌شود.');
   await enterApp({
     id: 'demo-admin', username: 'demo', display_name: 'مدیر نمونه',
-    role: 'admin', branch_root_person_id: null, is_active: true
+    role: 'admin', person_id: 'demo-3', branch_root_person_id: null, is_active: true
   });
 });
 
@@ -287,11 +302,93 @@ function dateLabel(person) {
   const death = window.FamilyUi.deathDate(person);
   return [birth ? `تولد: ${birth}` : 'تولد نامشخص', death ? `فوت: ${death}` : ''].filter(Boolean).join(' ـ ');
 }
-function personCard(person) {
+
+function effectiveOwnPersonId() {
+  if (sessionPersonId && personById(sessionPersonId)) return sessionPersonId;
+  return currentProfile?.person_id && personById(currentProfile.person_id)
+    ? currentProfile.person_id : null;
+}
+function kinshipResultFor(targetId) {
+  const ownId = effectiveOwnPersonId();
+  if (!ownId || !targetId) return null;
+  return window.FamilyKinship.calculateKinship(uiContext(), ownId, targetId);
+}
+function kinshipCardHtml(targetId) {
+  const ownId = effectiveOwnPersonId();
+  const target = personById(targetId);
+  if (!ownId) {
+    return `<section class="kinship-card" aria-label="نسبت با شما">
+      <h3>نسبت با شما</h3>
+      <p>هنوز مشخص نیست حساب تو به کدام شخص در درخت وصل است. در بخش «نسبت با من» خودت را با جست‌وجو انتخاب کن؛ مدیر اصلی هم می‌تواند در «مدیریت کاربران» شخص متناظر حسابت را دائمی ثبت کند.</p>
+      <button type="button" class="secondary" data-open-kinship>انتخاب «من در درخت کی هستم؟»</button>
+    </section>`;
+  }
+  if (!target) {
+    return `<section class="kinship-card" aria-label="نسبت با شما">
+      <h3>نسبت با شما</h3><p>یک نفر را جست‌وجو و انتخاب کن تا نسبتش با تو نشان داده شود.</p>
+    </section>`;
+  }
+  const result = kinshipResultFor(targetId);
+  const own = personById(ownId);
+  const sessionNote = sessionPersonId && sessionPersonId !== currentProfile?.person_id
+    ? '<div class="small">شخص مبنا فقط برای همین نشست انتخاب شده و در حساب ذخیره نشده است.</div>' : '';
+  if (!result?.found) {
+    return `<section class="kinship-card" aria-label="نسبت با شما">
+      <h3>نسبت با شما</h3>
+      <div class="small">شخص مبنا: ${escapeHtml(personLabel(own))}</div>
+      <span class="kinship-label">رابطه‌ای پیدا نشد</span>
+      <p class="kinship-sentence">${escapeHtml(result?.sentence || 'رابطه‌ای پیدا نشد.')}</p>
+      ${sessionNote}
+    </section>`;
+  }
+  const chain = result.chain.map((step, index) => {
+    const person = personById(step.personId);
+    const chip = `<span class="kinship-step"><b>${escapeHtml(step.label)}:</b> ${escapeHtml(personLabel(person))}</span>`;
+    return index ? `<span class="kinship-arrow" aria-hidden="true">←</span>${chip}` : chip;
+  }).join('');
+  return `<section class="kinship-card" aria-label="نسبت با شما">
+    <h3>نسبت با شما</h3>
+    <div class="small">شخص مبنا: ${escapeHtml(personLabel(own))}</div>
+    <span class="kinship-label">${escapeHtml(result.label)}</span>
+    <p class="kinship-sentence">${escapeHtml(result.sentence)}</p>
+    ${result.reverseSentence ? `<div class="kinship-reverse">${escapeHtml(result.reverseSentence)}</div>` : ''}
+    <div class="kinship-path" aria-label="مسیر خویشاوندی">${chain}</div>
+    ${sessionNote}
+  </section>`;
+}
+function renderKinship() {
+  const setup = $('#kinshipSetup');
+  const resultBox = $('#kinshipResult');
+  if (!setup || !resultBox) return;
+  const ownId = effectiveOwnPersonId();
+  const linked = personById(currentProfile?.person_id);
+  const own = personById(ownId);
+  const isAdmin = currentProfile?.role === 'admin' && currentProfile.is_active !== false;
+  if (!own) {
+    setup.innerHTML = `<b>اول بگو: «من در درخت کی هستم؟»</b>
+      <p class="small">حساب تو هنوز به شخصی در درخت وصل نشده است. خودت را از انتخاب‌گر زیر پیدا کن تا نسبت‌ها همین حالا حساب شوند. این انتخاب برای کاربر غیرمدیر فقط در همین نشست می‌ماند؛ ثبت دائمی را مدیر اصلی در «مدیریت کاربران» با انتخاب «شخص متناظر» انجام می‌دهد.</p>`;
+  } else if (sessionPersonId && sessionPersonId !== currentProfile?.person_id) {
+    setup.innerHTML = `<b>شخص مبنای این نشست:</b> ${escapeHtml(personLabel(own))}
+      <p class="small">${linked ? `شخص ثبت‌شده‌ی حساب تو ${escapeHtml(personLabel(linked))} است و عوض نشده است. ` : ''}انتخاب فعلی فقط برای دیدن نسبت‌ها از دید این شخص در همین نشست است${isAdmin || demoMode ? '؛ اگر می‌خواهی دائمی شود، دکمه‌ی ثبت را بزن.' : ' و در حساب ذخیره نمی‌شود.'}</p>`;
+  } else {
+    setup.innerHTML = `<b>شخص مبنا:</b> ${escapeHtml(personLabel(own))}
+      <p class="small">این شخص از حساب تو خوانده شده است. هرکس را انتخاب کنی، نسبت او با همین شخص حساب می‌شود.</p>`;
+  }
+  const saveButton = $('#saveKinshipSelfBtn');
+  saveButton.disabled = !ownId;
+  saveButton.textContent = demoMode
+    ? 'ثبت شخص مبنا در حالت نمایش'
+    : isAdmin ? 'ثبت دائمی شخص مبنا برای حساب من' : 'ثبت دائمی با مدیر اصلی است';
+  const targetId = kinshipTargetId === undefined ? selectedId : (kinshipTargetId && personById(kinshipTargetId) ? kinshipTargetId : null);
+  resultBox.innerHTML = kinshipCardHtml(targetId);
+}
+
+function personCard(person, kinshipMap = null) {
   return `<article class="person ${person.id === selectedId ? 'selected' : ''}" data-person-id="${escapeHtml(person.id)}">
     <div class="avatar">${person.gender === 'F' ? '👩' : person.gender === 'M' ? '👨' : '👤'}</div>
     <div class="name">${escapeHtml(fullName(person))}</div>
     <div class="meta">${escapeHtml(personLabel(person).split(' — ').slice(1).join(' — '))}${person.birth_place ? `<br>${escapeHtml(person.birth_place)}` : ''}</div>
+    ${kinshipMap?.get(person.id)?.found ? `<span class="kinship-mini">نسبت با شما: ${escapeHtml(kinshipMap.get(person.id).label)}</span>` : ''}
   </article>`;
 }
 function personComboItems(list) {
@@ -340,11 +437,12 @@ function syncCombo(element) {
   selected.textContent = item ? `انتخاب شده: ${item.label}` : (state.required ? 'یک نفر را از فهرست انتخاب کن.' : '');
   clear.classList.toggle('hidden', !item);
 }
-function setComboValue(element, id) {
+function setComboValue(element, id, notify = true) {
   if (!element) return;
   comboParts(element).hidden.value = id || '';
   syncCombo(element);
   closeCombo(element);
+  if (notify) comboStates.get(element)?.onChange?.(id || '');
 }
 function renderComboOptions(element) {
   const state = comboStates.get(element);
@@ -372,7 +470,7 @@ function renderComboOptions(element) {
 }
 function initCombo(element, options = {}) {
   if (!element || comboStates.has(element)) return;
-  const state = { items: [], emptyLabel: options.emptyLabel || 'بدون انتخاب', required: Boolean(options.required), filtered: [], activeIndex: 0 };
+  const state = { items: [], emptyLabel: options.emptyLabel || 'بدون انتخاب', required: Boolean(options.required), filtered: [], activeIndex: 0, onChange: options.onChange || null };
   comboStates.set(element, state);
   const { hidden, input, clear } = comboParts(element);
   input.addEventListener('focus', () => { input.select(); renderComboOptions(element); });
@@ -409,6 +507,7 @@ function setComboItems(element, items, options = {}) {
   state.items = items;
   if (options.emptyLabel) state.emptyLabel = options.emptyLabel;
   if ('required' in options) state.required = Boolean(options.required);
+  if ('onChange' in options) state.onChange = options.onChange;
   syncCombo(element);
 }
 function familyLabel(family) {
@@ -511,8 +610,34 @@ function render() {
   setComboItems($('#familySelect'), familyComboItems(), { required: true });
   setComboItems($('#newUserPersonSelect'), personComboItems(persons), { emptyLabel: 'بدون شخص متناظر' });
   setComboItems($('#newUserBranchSelect'), personComboItems(persons), { emptyLabel: 'بدون شروع شاخه' });
+  setComboItems($('#kinshipSelfSelect'), personComboItems(persons), {
+    emptyLabel: 'هنوز انتخاب نشده',
+    onChange: id => {
+      sessionPersonId = id || null;
+      $('#kinshipMessage').textContent = id
+        ? 'شخص مبنا برای همین نشست انتخاب شد.'
+        : 'شخص مبنای نشست پاک شد.';
+      renderPeople();
+      renderDetail();
+      renderKinship();
+    }
+  });
+  setComboValue($('#kinshipSelfSelect'), effectiveOwnPersonId() || '', false);
+  setComboItems($('#kinshipTargetSelect'), personComboItems(persons), {
+    emptyLabel: 'یک نفر را انتخاب کن',
+    onChange: id => {
+      kinshipTargetId = id || null;
+      if (id) selectedId = id;
+      renderTree();
+      renderPeople();
+      renderDetail();
+      renderKinship();
+    }
+  });
+  setComboValue($('#kinshipTargetSelect'), kinshipTargetId === undefined ? (selectedId || '') : (kinshipTargetId || ''), false);
 
   renderDetail();
+  renderKinship();
   renderRequests();
   renderUsers();
   renderAudit();
@@ -520,8 +645,10 @@ function render() {
 
 function renderPeople() {
   const query = $('#search').value;
+  const ownId = effectiveOwnPersonId();
+  const kinshipMap = ownId ? window.FamilyKinship.calculateKinshipMap(uiContext(), ownId) : null;
   $('#peopleList').innerHTML = window.FamilyUi.filterPeople(persons, query, uiContext())
-    .map(personCard).join('') || '<p>کسی با این جست‌وجو پیدا نشد.</p>';
+    .map(person => personCard(person, kinshipMap)).join('') || '<p>کسی با این جست‌وجو پیدا نشد.</p>';
 }
 function renderDetail() {
   const person = personById(selectedId);
@@ -533,6 +660,7 @@ function renderDetail() {
   const parents = parentsOf(person.id).map(item =>
     `${escapeHtml(personLabel(item.person))} (${relationNames[item.relation] || item.relation})`).join('، ') || 'ثبت نشده';
   $('#detail').innerHTML = `<h3 style="margin-top:0">${escapeHtml(personLabel(person))}</h3>
+    ${kinshipCardHtml(person.id)}
     <ul>
       <li>والدین: ${parents}</li>
       <li>همسرها: ${list(spousesOf(person.id))}</li>
@@ -564,9 +692,15 @@ document.addEventListener('click', event => {
     renderTree();
     return;
   }
+  if (event.target.closest('[data-open-kinship]')) {
+    openTab('kinship');
+    $('#kinshipSelfSelect .combo-input')?.focus();
+    return;
+  }
   const card = event.target.closest('[data-person-id]');
   if (card) {
     selectedId = card.dataset.personId;
+    kinshipTargetId = selectedId;
     render();
   }
 });
@@ -575,6 +709,7 @@ document.addEventListener('keydown', event => {
   if (card && (event.key === 'Enter' || event.key === ' ')) {
     event.preventDefault();
     selectedId = card.dataset.personId;
+    kinshipTargetId = selectedId;
     render();
   }
 });
@@ -1341,6 +1476,49 @@ function renderAudit() {
       ${escapeHtml(actor?.display_name || 'سیستم')} ـ ${escapeHtml(row.action)} ـ ${escapeHtml(row.entity_type)}</p>`;
   }).join('') : '<p>هنوز تغییری ثبت نشده است.</p>';
 }
+
+
+$('#saveKinshipSelfBtn').addEventListener('click', async () => {
+  const message = $('#kinshipMessage');
+  const ownId = effectiveOwnPersonId();
+  if (!ownId) {
+    message.textContent = 'اول خودت را از انتخاب‌گر «من در درخت کی هستم؟» پیدا کن.';
+    message.className = 'error';
+    return;
+  }
+  const own = personById(ownId);
+  const isAdmin = currentProfile?.role === 'admin' && currentProfile.is_active !== false;
+  if (!demoMode && !isAdmin) {
+    message.textContent = 'انتخاب تو برای همین نشست فعال است، ولی ثبت دائمی شخص متناظر را مدیر اصلی در «مدیریت کاربران» انجام می‌دهد. مدیر نمی‌تواند از این بخش حساب شخص دیگری را تغییر دهد.';
+    message.className = 'ok';
+    return;
+  }
+  if (currentProfile.person_id && currentProfile.person_id !== ownId &&
+      !confirm(`شخص مبنای حساب تو به «${personLabel(own)}» تغییر کند؟`)) return;
+  try {
+    if (demoMode) {
+      currentProfile = { ...currentProfile, person_id: ownId };
+      profiles = profiles.map(profile => profile.id === currentProfile.id ? currentProfile : profile);
+    } else {
+      const client = await getSupabase();
+      const { data: updated, error } = await client.from('profiles')
+        .update({ person_id: ownId }).eq('id', currentProfile.id).select('*').single();
+      if (error) throw error;
+      if (!updated || updated.id !== currentProfile.id || updated.person_id !== ownId) {
+        throw new Error('ثبت شخص مبنا تأیید نشد؛ دوباره تلاش کن.');
+      }
+      currentProfile = updated;
+      await refreshProfiles();
+    }
+    sessionPersonId = null;
+    message.textContent = `شخص مبنای حساب تو «${personLabel(own)}» ثبت شد.`;
+    message.className = 'ok';
+    render();
+  } catch (error) {
+    message.textContent = error.message || 'ثبت شخص مبنا انجام نشد.';
+    message.className = 'error';
+  }
+});
 
 $('#exportBtn').addEventListener('click', () => {
   const text = window.FamilyGedcom.buildGedcom({

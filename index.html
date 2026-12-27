@@ -53,7 +53,8 @@ label{font-size:14px;font-weight:700}.wrap{max-width:1180px;margin:auto;padding:
 .formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 table{width:100%;border-collapse:collapse}th,td{padding:11px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}th{color:var(--green)}
 .notice{border-right:5px solid var(--gold);background:#fffaf0;padding:14px;border-radius:12px;line-height:2}.hidden{display:none!important}
-.detail ul{line-height:2.1;padding-right:20px}.small{color:var(--muted);font-size:13px;line-height:1.9}.error{color:var(--danger);line-height:1.9}.ok{color:var(--green);line-height:1.9}
+.detail ul{line-height:2.1;padding-right:20px}
+.kinship-card{border:2px solid #b9d8c0;background:linear-gradient(135deg,#f2fbf4,#fffaf0);border-radius:18px;padding:16px;margin:14px 0;box-shadow:0 6px 18px #17603a14}.kinship-card h3{margin:0 0 6px;color:var(--green)}.kinship-label{display:inline-block;background:var(--green);color:#fff;border-radius:999px;padding:5px 13px;font-weight:900;font-size:18px;margin:5px 0}.kinship-sentence{font-size:19px;font-weight:800;line-height:2}.kinship-reverse{color:#5d6f62;line-height:2}.kinship-path{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;line-height:1.8}.kinship-step{background:#fff;border:1px solid #cfe0d2;border-radius:13px;padding:7px 10px}.kinship-step b{color:var(--green)}.kinship-arrow{color:var(--gold);font-weight:900}.kinship-setup{border:2px dashed var(--gold);background:#fffaf0;border-radius:18px;padding:16px;margin:14px 0}.kinship-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}.kinship-result{min-height:120px}.person .kinship-mini{display:inline-block;margin-top:8px;background:#e8f3eb;color:var(--green);border-radius:999px;padding:3px 9px;font-size:12px;font-weight:800}.small{color:var(--muted);font-size:13px;line-height:1.9}.error{color:var(--danger);line-height:1.9}.ok{color:var(--green);line-height:1.9}
 .check{display:flex;gap:8px;align-items:center}.check input{width:auto;margin:0}code{direction:ltr;unicode-bidi:embed}
 @media(max-width:640px){.hero h1{font-size:27px}.wrap{padding:12px}.user-filters{grid-template-columns:1fr}.users-grid{grid-template-columns:1fr}.user-card{padding:14px}.tree-person{width:108px;min-height:62px}.tree-canvas{padding:16px 14px 24px}.tree-canvas li{padding-inline:6px}}
 </style>
@@ -104,6 +105,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:11px;border-bottom:1px s
     <nav class="tabs" aria-label="بخش‌های برنامه">
       <button data-tab="tree" class="active">درخت خانواده</button>
       <button data-tab="people">افراد و جست‌وجو</button>
+      <button data-tab="kinship">نسبت با من</button>
       <button data-tab="person" id="personTab">افزودن / ویرایش شخص</button>
       <button data-tab="link" id="linkTab">پیوند فرزند موجود</button>
       <button data-tab="requests" id="requestsTab">درخواست‌های تغییر</button>
@@ -131,6 +133,33 @@ table{width:100%;border-collapse:collapse}th,td{padding:11px;border-bottom:1px s
       <h2>افراد خانواده</h2>
       <input id="search" type="search" placeholder="جست‌وجوی نام، تاریخ تولد، مکان یا نام والدین و همسر...">
       <div id="peopleList" class="grid" style="margin-top:16px"></div>
+    </section>
+
+    <section id="tab-kinship" class="tab card hidden">
+      <h2>نسبت این شخص با من چیست؟</h2>
+      <p class="small">هر نفر را جست‌وجو کن تا برنامه نزدیک‌ترین مسیر خویشاوندی او با حساب تو را از روی پیوندهای پدر، مادر، فرزند و همسر پیدا کند؛ مثلاً خواهرزاده، دایی، پسرعمو یا پدرخانوم.</p>
+      <div id="kinshipSetup" class="kinship-setup"></div>
+      <div class="kinship-grid">
+        <label>من در درخت کی هستم؟<div class="combobox" id="kinshipSelfSelect" data-combo="kinship_self_id">
+          <input type="hidden" name="kinship_self_id">
+          <input class="combo-input" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" placeholder="جست‌وجوی نام یا تاریخ تولد خودت...">
+          <button type="button" class="combo-clear hidden" aria-label="پاک کردن انتخاب">×</button>
+          <div class="combo-list hidden" role="listbox"></div>
+          <div class="combo-selected" aria-live="polite"></div>
+        </div></label>
+        <label>نسبت چه کسی را می‌خواهی بدانی؟<div class="combobox" id="kinshipTargetSelect" data-combo="kinship_target_id">
+          <input type="hidden" name="kinship_target_id">
+          <input class="combo-input" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" placeholder="جست‌وجوی نام یا تاریخ تولد شخص...">
+          <button type="button" class="combo-clear hidden" aria-label="پاک کردن انتخاب">×</button>
+          <div class="combo-list hidden" role="listbox"></div>
+          <div class="combo-selected" aria-live="polite"></div>
+        </div></label>
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" id="saveKinshipSelfBtn">ثبت شخص مبنا برای حساب من</button>
+      </div>
+      <p id="kinshipMessage" class="ok" aria-live="polite"></p>
+      <div id="kinshipResult" class="kinship-result"></div>
     </section>
 
     <section id="tab-person" class="tab card hidden">
@@ -308,6 +337,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:11px;border-bottom:1px s
 <script src="config.js"></script>
 <script src="gedcom.js"></script>
 <script src="ui-helpers.js"></script>
+<script src="kinship.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
