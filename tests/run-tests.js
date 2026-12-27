@@ -181,4 +181,35 @@ assert.match(supabaseConfig, /\[functions\.admin-create-user\][\s\S]*verify_jwt 
 const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
 assert.match(readme, /supabase functions deploy admin-create-user/);
 assert.match(readme, /هرگز نباید در `config\.js`/);
+
+// Incident safeguards: editing the sole admin must never look like Add User,
+// and creating a user must never overwrite/return the caller's profile.
+assert.match(indexHtml, /این فرم حساب جدید می‌سازد/);
+assert.match(indexHtml, /ساخت حساب کاربر جدید/);
+assert.match(app, /ویرایش حساب موجود؛ این کاربر جدید نمی‌سازد/);
+assert.match(app, /ذخیره‌ی ویرایش حساب موجود/);
+assert.match(app, /نام نمایشی: «\$\{oldProfile\.display_name/);
+assert.match(app, /سطح دسترسی: «\$\{roleLabel\(oldProfile\.role\)\}» ← «\$\{roleLabel\(payload\.role\)\}»/);
+assert.match(app, /values\.username === 'admin'/);
+assert.match(app, /createdProfile\.id === currentProfile\.id/);
+assert.match(app, /createdProfile\.username.*values\.username/);
+assert.match(app, /کاربر تازه در فهرست کاربران پیدا نشد/);
+assert.match(app, /roleLocked/);
+assert.match(app, /نقش مدیر اصلی برای جلوگیری از قفل شدن حساب قفل است/);
+assert.match(app, /فقط مدیر اصلی می‌تواند کاربر تازه بسازد/);
+assert.match(app, /usersTab.*classList\.remove\('hidden'\)/);
+assert.match(edgeFunction, /username === "admin"/);
+assert.match(edgeFunction, /createUser\(req, body, caller\.id\)/);
+assert.match(edgeFunction, /userId === callerId/);
+assert.match(edgeFunction, /cleanString\(savedProfile\.id\) === callerId/);
+assert.match(edgeFunction, /cleanString\(target\.username\)\.toLowerCase\(\) === "admin"/);
+assert.match(sql, /lower\(old\.username\) = 'admin'/);
+assert.match(sql, /auth\.uid\(\) = old\.id and old\.role = 'admin'/);
+assert.match(sql, /آخرین مدیر فعال را نمی‌توان از مدیریت خارج یا غیرفعال کرد/);
+assert.match(sql, /profiles_protect_delete/);
+const safeguardMigration = fs.readFileSync(path.join(root, 'admin-safeguard-migration.sql'), 'utf8');
+assert.match(safeguardMigration, /create or replace function public\.protect_profile_fields/);
+assert.match(safeguardMigration, /drop trigger if exists profiles_protect/);
+assert.match(safeguardMigration, /set display_name = 'نوروز نوروزی', role = 'admin', is_active = true/);
+
 console.log('Duplicate labels, combobox filtering, and tree model checks passed.');
