@@ -213,3 +213,160 @@ assert.match(safeguardMigration, /drop trigger if exists profiles_protect/);
 assert.match(safeguardMigration, /set display_name = 'نوروز نوروزی', role = 'admin', is_active = true/);
 
 console.log('Duplicate labels, combobox filtering, and tree model checks passed.');
+
+// Persian kinship calculator: reciprocal, in-law, cousin, step and no-path cases.
+const { calculateKinship, calculateKinshipMap } = require('../kinship.js');
+const kinPersons = [];
+const kinFamilies = [];
+const kinLinks = [];
+const addKinPerson = (id, firstName, gender) => kinPersons.push({id, first_name:firstName, last_name:'خویشاوند', gender, birth_date_persian:'۱۳۶۰'});
+const addKinFamily = (id, partner1, partner2, children = []) => {
+  kinFamilies.push({id, partner1_id:partner1, partner2_id:partner2});
+  for (const child of children) {
+    const spec = typeof child === 'string' ? {id:child} : child;
+    kinLinks.push({
+      family_id:id, child_id:spec.id,
+      relation_to_partner1:spec.relation1 || 'biological',
+      relation_to_partner2:spec.relation2 || 'biological'
+    });
+  }
+};
+[
+  ['pgf','جد پدری','M'],['pgm','مادربزرگ پدری','F'],['mgf','پدربزرگ مادری','M'],['mgm','مادربزرگ مادری','F'],
+  ['father','پدر','M'],['p-uncle','عمو','M'],['p-aunt','عمه','F'],
+  ['mother','مادر','F'],['m-uncle','دایی','M'],['m-aunt','خاله','F'],
+  ['ego','نوروز','M'],['sister','خواهر','F'],['brother','برادر','M'],
+  ['wife','همسر','F'],['wife-father','سید عمران','M'],['wife-mother','مادرخانوم','F'],
+  ['wife-brother','برادرخانوم','M'],['wife-sister','خواهرخانوم','F'],['wife-sister-husband','باجناق','M'],
+  ['sister-husband','شوهرخواهر','M'],['brother-wife','زن برادر','F'],
+  ['nephew','حامد','M'],['niece','برادرزاده','F'],
+  ['son','پسر','M'],['daughter','دختر','F'],['son-wife','عروس','F'],['daughter-husband','داماد','M'],
+  ['grandson','نوه','M'],['great-nephew','نوه خواهر','M'],
+  ['p-cousin-m','پسرعمو','M'],['p-cousin-f','دخترعمه','F'],['m-cousin-m','پسردایی','M'],['m-cousin-f','دخترخاله','F'],
+  ['cousin-child','فرزند پسرعمو','M'],['stepmother','نامادری','F'],['half-brother','برادر ناتنی','M'],
+  ['stepfather','ناپدری','M'],['step-sister','ناخواهری','F'],['unrelated','بیگانه','U'],['unknown-cousin','فرزند عمو','U']
+].forEach(([id,name,gender]) => addKinPerson(id,name,gender));
+addKinFamily('kf-paternal-grandparents','pgf','pgm',['father','p-uncle','p-aunt']);
+addKinFamily('kf-maternal-grandparents','mgf','mgm',['mother','m-uncle','m-aunt']);
+addKinFamily('kf-parents','father','mother',['ego','sister','brother']);
+addKinFamily('kf-ego','ego','wife',['son','daughter']);
+addKinFamily('kf-wife-parents','wife-father','wife-mother',['wife','wife-brother','wife-sister']);
+addKinFamily('kf-wife-sister','wife-sister-husband','wife-sister');
+addKinFamily('kf-sister','sister-husband','sister',['nephew']);
+addKinFamily('kf-brother','brother','brother-wife',['niece']);
+addKinFamily('kf-nephew','nephew',null,['great-nephew']);
+addKinFamily('kf-son','son','son-wife',['grandson']);
+addKinFamily('kf-daughter','daughter-husband','daughter');
+addKinFamily('kf-p-uncle','p-uncle',null,['p-cousin-m','unknown-cousin']);
+addKinFamily('kf-p-aunt',null,'p-aunt',['p-cousin-f']);
+addKinFamily('kf-m-uncle','m-uncle',null,['m-cousin-m']);
+addKinFamily('kf-m-aunt',null,'m-aunt',['m-cousin-f']);
+addKinFamily('kf-cousin','p-cousin-m',null,['cousin-child']);
+addKinFamily('kf-father-stepmother','father','stepmother',['half-brother']);
+addKinFamily('kf-mother-stepfather','stepfather','mother');
+addKinFamily('kf-stepfather-child','stepfather',null,['step-sister']);
+const kinContext = {persons:kinPersons, families:kinFamilies, familyChildren:kinLinks};
+const kinLabel = (from,to) => calculateKinship(kinContext,from,to).label;
+
+assert.equal(kinLabel('ego','ego'), 'خود شما');
+assert.equal(kinLabel('ego','father'), 'پدر');
+assert.equal(kinLabel('ego','mother'), 'مادر');
+assert.equal(kinLabel('ego','pgf'), 'پدربزرگ پدری');
+assert.equal(kinLabel('ego','mgm'), 'مادربزرگ مادری');
+assert.equal(kinLabel('ego','son'), 'پسر');
+assert.equal(kinLabel('ego','daughter'), 'دختر');
+assert.equal(kinLabel('ego','grandson'), 'نوه‌ی پسری');
+assert.equal(kinLabel('ego','sister'), 'خواهر');
+assert.equal(kinLabel('ego','brother'), 'برادر');
+assert.equal(kinLabel('ego','wife'), 'همسر');
+assert.equal(kinLabel('ego','nephew'), 'خواهرزاده');
+assert.equal(calculateKinship(kinContext,'ego','nephew').sentence, 'حامد خویشاوند، خواهرزاده توست.');
+assert.equal(calculateKinship(kinContext,'ego','nephew').reverseLabel, 'دایی');
+assert.equal(kinLabel('nephew','ego'), 'دایی');
+assert.equal(kinLabel('ego','niece'), 'برادرزاده');
+assert.equal(kinLabel('ego','great-nephew'), 'نوه‌ی خواهر');
+assert.equal(kinLabel('ego','p-uncle'), 'عمو');
+assert.equal(kinLabel('ego','p-aunt'), 'عمه');
+assert.equal(kinLabel('ego','m-uncle'), 'دایی');
+assert.equal(kinLabel('ego','m-aunt'), 'خاله');
+assert.equal(kinLabel('ego','p-cousin-m'), 'پسرعمو');
+assert.equal(kinLabel('ego','p-cousin-f'), 'دخترعمه');
+assert.equal(kinLabel('ego','m-cousin-m'), 'پسردایی');
+assert.equal(kinLabel('ego','m-cousin-f'), 'دخترخاله');
+assert.equal(kinLabel('ego','unknown-cousin'), 'فرزندعمو');
+assert.equal(kinLabel('ego','cousin-child'), 'فرزند پسرعمو');
+assert.equal(kinLabel('cousin-child','ego'), 'پسرعموی پدر');
+assert.equal(kinLabel('ego','wife-father'), 'پدرخانوم');
+assert.equal(calculateKinship(kinContext,'ego','wife-father').reverseLabel, 'داماد');
+assert.equal(kinLabel('wife-father','ego'), 'داماد');
+assert.equal(kinLabel('ego','wife-mother'), 'مادرخانوم');
+assert.equal(kinLabel('ego','wife-brother'), 'برادرخانوم');
+assert.equal(kinLabel('ego','wife-sister'), 'خواهرخانوم');
+assert.equal(kinLabel('wife','brother'), 'برادرشوهر');
+assert.equal(kinLabel('wife','sister'), 'خواهرشوهر');
+assert.equal(kinLabel('wife','wife-father'), 'پدر');
+assert.equal(kinLabel('wife','father'), 'پدرشوهر');
+assert.equal(kinLabel('ego','sister-husband'), 'شوهرخواهر');
+assert.equal(kinLabel('ego','brother-wife'), 'زن‌برادر');
+assert.equal(kinLabel('ego','son-wife'), 'عروس');
+assert.equal(kinLabel('ego','daughter-husband'), 'داماد');
+assert.equal(kinLabel('ego','wife-sister-husband'), 'باجناق');
+assert.equal(kinLabel('wife','brother-wife'), 'جاری');
+assert.equal(kinLabel('ego','half-brother'), 'برادر ناتنی');
+assert.equal(kinLabel('ego','step-sister'), 'ناخواهری');
+assert.equal(kinLabel('ego','stepmother'), 'نامادری');
+assert.equal(kinLabel('ego','stepfather'), 'ناپدری');
+assert.equal(calculateKinship(kinContext,'ego','unrelated').found, false);
+assert.match(calculateKinship(kinContext,'ego','unrelated').sentence, /رابطه‌ای بین شما و بیگانه خویشاوند پیدا نشد/);
+assert.deepEqual(calculateKinship(kinContext,'ego','nephew').chain.map(step=>step.label),
+  ['شما','پدر','خواهر','خواهرزاده']);
+assert.equal(calculateKinshipMap(kinContext,'ego').get('wife-father').label, 'پدرخانوم');
+
+// Direct adoptive/foster/step qualifiers and cycle safety in a separate graph.
+const qualifierContext = {
+  persons:[
+    {id:'child',first_name:'فرزند',gender:'F'},
+    {id:'adoptive-father',first_name:'پدرخوانده',gender:'M'},
+    {id:'foster-mother',first_name:'مادر سرپرست',gender:'F'},
+    {id:'step-son',first_name:'ناپسری',gender:'M'},
+    {id:'cycle-a',first_name:'چرخه الف',gender:'M'},
+    {id:'cycle-b',first_name:'چرخه ب',gender:'F'}
+  ],
+  families:[
+    {id:'qf1',partner1_id:'adoptive-father',partner2_id:null},
+    {id:'qf2',partner1_id:null,partner2_id:'foster-mother'},
+    {id:'qf3',partner1_id:'child',partner2_id:null},
+    {id:'qf4',partner1_id:'cycle-a',partner2_id:'cycle-b'},
+    {id:'qf5',partner1_id:'cycle-b',partner2_id:'cycle-a'}
+  ],
+  familyChildren:[
+    {family_id:'qf1',child_id:'child',relation_to_partner1:'adoptive',relation_to_partner2:'biological'},
+    {family_id:'qf2',child_id:'child',relation_to_partner1:'biological',relation_to_partner2:'foster'},
+    {family_id:'qf3',child_id:'step-son',relation_to_partner1:'step',relation_to_partner2:'biological'},
+    {family_id:'qf4',child_id:'cycle-a',relation_to_partner1:'biological',relation_to_partner2:'biological'}
+  ]
+};
+assert.equal(calculateKinship(qualifierContext,'child','adoptive-father').label, 'پدرخوانده');
+assert.equal(calculateKinship(qualifierContext,'child','foster-mother').label, 'مادر سرپرست');
+assert.equal(calculateKinship(qualifierContext,'child','step-son').label, 'ناپسری');
+assert.equal(calculateKinship(qualifierContext,'cycle-a','cycle-b').found, true);
+
+// UI wiring: dedicated tab, searchable self/target, detail card and demo examples.
+assert.match(indexHtml, /data-tab="kinship">نسبت با من/);
+assert.match(indexHtml, /id="kinshipSelfSelect"/);
+assert.match(indexHtml, /من در درخت کی هستم؟/);
+assert.match(indexHtml, /id="kinshipTargetSelect"/);
+assert.match(indexHtml, /kinship\.js/);
+assert.match(app, /currentProfile\?\.person_id/);
+assert.match(app, /sessionPersonId/);
+assert.match(app, /kinshipCardHtml\(person\.id\)/);
+assert.match(app, /calculateKinshipMap/);
+assert.match(app, /ثبت دائمی شخص متناظر را مدیر اصلی/);
+assert.match(app, /person_id: 'demo-3'/);
+assert.match(app, /خواهرزاده‌ی رضا/);
+assert.match(app, /پدرخانوم رضا/);
+assert.match(fs.readFileSync(path.join(root,'sw.js'),'utf8'), /family-tree-shell-v6[\s\S]*kinship\.js/);
+assert.match(readme, /نسبت خویشاوندی با کاربر واردشده/);
+assert.match(readme, /profiles\.person_id/);
+
+console.log('Persian kinship calculator checks passed.');
