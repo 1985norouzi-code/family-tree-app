@@ -73,7 +73,7 @@ async function readJson(response: Response): Promise<JsonObject> {
   }
 }
 
-async function requireActiveAdmin(req: Request): Promise<{ id: string } | Response> {
+async function requireActiveAdmin(req: Request): Promise<{ id: string; username: string } | Response> {
   const authorization = req.headers.get("authorization") || "";
   const token = authorization.replace(/^Bearer\s+/i, "").trim();
   if (!token) return fail(req, "برای این کار باید وارد حساب مدیر شده باشی.", 401);
@@ -88,14 +88,14 @@ async function requireActiveAdmin(req: Request): Promise<{ id: string } | Respon
   }
 
   const profileResponse = await serviceFetch(
-    `/rest/v1/profiles?id=eq.${encodeURIComponent(callerId)}&select=id,role,is_active`,
+    `/rest/v1/profiles?id=eq.${encodeURIComponent(callerId)}&select=id,username,role,is_active`,
   );
   const profiles = await readJson(profileResponse) as unknown;
   const profile = Array.isArray(profiles) ? profiles[0] as JsonObject | undefined : undefined;
   if (!profileResponse.ok || profile?.role !== "admin" || profile?.is_active !== true) {
     return fail(req, "فقط مدیر فعال می‌تواند کاربران را مدیریت کند.", 403);
   }
-  return { id: callerId };
+  return { id: callerId, username: cleanString(profile.username).toLowerCase() };
 }
 
 async function personExists(id: string): Promise<boolean> {
@@ -122,7 +122,7 @@ async function deleteAuthUser(id: string): Promise<void> {
   }
 }
 
-async function createUser(req: Request, body: JsonObject): Promise<Response> {
+async function createUser(req: Request, body: JsonObject, callerId: string): Promise<Response> {
   const displayName = cleanString(body.display_name);
   const username = cleanString(body.username).toLowerCase();
   const suppliedEmail = cleanString(body.email).toLowerCase();
@@ -134,6 +134,9 @@ async function createUser(req: Request, body: JsonObject): Promise<Response> {
   if (!displayName || displayName.length > 120) return fail(req, "نام نمایشی معتبر وارد کن.");
   if (!USERNAME_RE.test(username)) {
     return fail(req, "نام کاربری باید ۳ تا ۳۲ نویسه و فقط شامل حروف انگلیسی کوچک، عدد، نقطه، خط تیره یا زیرخط باشد.");
+  }
+  if (username === "admin") {
+    return fail(req, "نام کاربری admin مخصوص مدیر اصلی است و برای کاربر تازه قابل استفاده نیست.", 409);
   }
   if (suppliedEmail && !EMAIL_RE.test(suppliedEmail)) return fail(req, "ایمیل معتبر نیست.");
   if (password.length < 10 || password.length > 200) {
@@ -176,6 +179,11 @@ async function createUser(req: Request, body: JsonObject): Promise<Response> {
     return fail(req, "ساخت حساب ورود انجام نشد. نام کاربری و رمز را بررسی کن.", 400);
   }
 
+  if (userId === callerId) {
+    // Never delete or update the caller here: this would be the main admin account.
+    return fail(req, "ساخت کاربر متوقف شد، چون شناسه‌ی برگشتی با حساب مدیر یکی بود؛ پروفایل مدیر تغییر نکرد.", 500);
+  }
+
   const profile = {
     id: userId,
     username,
@@ -191,12 +199,15 @@ async function createUser(req: Request, body: JsonObject): Promise<Response> {
     body: JSON.stringify(profile),
   });
   const savedProfiles = await readJson(profileResponse) as unknown;
-  if (!profileResponse.ok || !Array.isArray(savedProfiles) || !savedProfiles[0]) {
-    await deleteAuthUser(userId);
-    return fail(req, "حساب ساخته نشد، چون تنظیم پروفایل کاربر کامل نشد. دوباره تلاش کن.", 500);
+  const savedProfile = Array.isArray(savedProfiles) ? savedProfiles[0] as JsonObject | undefined : undefined;
+  if (!profileResponse.ok || !savedProfile || cleanString(savedProfile.id) !== userId ||
+      cleanString(savedProfile.id) === callerId ||
+      cleanString(savedProfile.username).toLowerCase() !== username) {
+    await deleteAuthUser(userId); // Safe: userId was verified different from callerId above.
+    return fail(req, "حساب ساخته نشد، چون پروفایل برگشتی با کاربر تازه یکی نبود؛ پروفایل مدیر تغییر نکرد.", 500);
   }
 
-  return json(req, { ok: true, profile: savedProfiles[0] }, 201);
+  return json(req, { ok: true, profile: savedProfile }, 201);
 }
 
 async function resetPassword(req: Request, body: JsonObject): Promise<Response> {
@@ -227,6 +238,9 @@ async function setActive(req: Request, body: JsonObject, callerId: string): Prom
   }
   const target = await profileById(userId);
   if (!target) return fail(req, "این کاربر پیدا نشد.", 404);
+  if (!isActive && cleanString(target.username).toLowerCase() === "admin") {
+    return fail(req, "حساب مدیر اصلی admin را نمی‌توان غیرفعال کرد.", 400);
+  }
 
   if (!isActive && target.role === "admin" && target.is_active === true) {
     const adminsResponse = await serviceFetch(
@@ -266,7 +280,7 @@ Deno.serve(async (req: Request) => {
 
     switch (cleanString(body.action) || "create_user") {
       case "create_user":
-        return await createUser(req, body);
+        return await createUser(req, body, caller.id);
       case "reset_password":
         return await resetPassword(req, body);
       case "set_active":
