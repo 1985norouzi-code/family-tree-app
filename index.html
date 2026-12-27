@@ -22,7 +22,30 @@ label{font-size:14px;font-weight:700}.wrap{max-width:1180px;margin:auto;padding:
 .topbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
 .tabs button{background:#e8efe9;color:var(--green)}.tabs button.active{background:var(--green);color:#fff}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}.stat{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px}.stat b{font-size:28px;color:var(--green);display:block}
-.tree{overflow:auto;padding:8px 2px 18px;max-height:75vh}.tree-controls{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.tree ul{list-style:none;margin:0;padding:0 28px 0 0;position:relative}.tree>ul{padding-right:0}.tree li{position:relative;padding:10px 22px 0 0}.tree li::before{content:'';position:absolute;right:0;top:0;width:22px;height:42px;border-right:2px solid #b9cfbc;border-bottom:2px solid #b9cfbc;border-bottom-right-radius:14px}.tree>ul>li::before{display:none}.tree li::after{content:'';position:absolute;right:0;top:42px;bottom:0;border-right:2px solid #b9cfbc}.tree li:last-child::after{display:none}.tree-node{display:inline-flex;align-items:stretch;gap:8px;max-width:min(92vw,560px)}.tree-couple{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}.tree-person{min-width:180px;max-width:260px;background:#fff;border:2px solid var(--line);border-radius:16px;padding:11px 13px;cursor:pointer}.tree-person:hover,.tree-person.selected{border-color:var(--green2)}.tree-person .name{font-weight:800}.tree-person .meta{color:var(--muted);font-size:12px;line-height:1.8;margin-top:4px}.spouse-link{align-self:center;color:var(--gold);font-weight:800}.branch-toggle{align-self:center;min-width:44px;padding:8px 10px;background:#e8efe9;color:var(--green);white-space:nowrap}.duplicate-badge{display:inline-block;background:#fff3cd;color:#775a00;border-radius:999px;padding:2px 8px;font-size:11px;margin-top:5px}.family-branch{margin-top:4px}.family-branch-label{color:var(--muted);font-size:12px;margin:8px 0 0}
+.tree-viewport{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:18px;background:radial-gradient(circle at 1px 1px,#dce8dd 1px,transparent 0) 0 0/22px 22px,#fbfaf5;cursor:grab;scrollbar-gutter:stable}.tree-viewport.dragging{cursor:grabbing}.tree-canvas{display:inline-block;min-width:100%;padding:22px 28px 30px;text-align:center;transform-origin:top center}.tree-controls{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:10px 0}.tree-controls button{padding:8px 12px;font-size:13px}.tree-zoom-label{font-size:13px;color:var(--muted);min-width:52px;text-align:center}
+.tree-canvas ul{list-style:none;margin:0;padding:0;display:flex;justify-content:center;align-items:flex-start}
+.tree-canvas li{position:relative;display:flex;flex-direction:column;align-items:center;padding:34px 10px 0}
+.tree-canvas>ul>li{padding-top:0}
+.tree-canvas li::before,.tree-canvas li::after{content:'';position:absolute;top:0;height:34px;border-top:2px solid #9db8a4}
+.tree-canvas li::before{right:50%;left:0}.tree-canvas li::after{right:0;left:50%;border-left:2px solid #9db8a4}
+.tree-canvas li:only-child::before,.tree-canvas li:only-child::after{display:none}
+.tree-canvas li:first-child::before,.tree-canvas li:last-child::after{border-top:0}
+.tree-canvas>ul>li::before,.tree-canvas>ul>li::after{display:none}
+.tree-unit{position:relative;display:flex;flex-direction:column;align-items:center;z-index:1}
+.tree-unit.has-children.expanded::after{content:'';width:2px;height:34px;background:#9db8a4}
+.tree-couple{display:flex;align-items:center;justify-content:center;gap:5px;direction:rtl}
+.tree-person{width:122px;min-height:66px;background:#fff;border:1.5px solid #bfd0c2;border-top:4px solid var(--branch,#22804e);border-radius:13px;padding:7px 8px 6px;cursor:pointer;box-shadow:0 3px 10px #20302814;text-align:center;direction:rtl}
+.tree-person.spouse{border-style:dashed;border-top-color:var(--gold);background:#fffdf7}
+.tree-person:hover,.tree-person.selected{border-color:var(--green2);box-shadow:0 5px 16px #17603a2b;transform:translateY(-1px)}
+.tree-person .avatar{width:27px;height:27px;font-size:15px;margin:0 auto 3px}
+.tree-person .name{font-weight:800;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.tree-person .meta{color:var(--muted);font-size:10.5px;line-height:1.55;margin-top:1px;overflow-wrap:anywhere}
+.spouse-link{color:#b07d19;font-size:13px;font-weight:900;line-height:1}
+.branch-toggle{position:relative;z-index:2;margin-top:-11px;min-width:34px;height:24px;padding:1px 8px;border:1px solid #b9cfbc;border-radius:999px;background:#eef6ef;color:var(--green);font-size:12px;line-height:1;box-shadow:0 2px 7px #20302818}
+.duplicate-badge,.relation-badge{display:inline-block;border-radius:999px;padding:1px 7px;font-size:10px;line-height:1.7;margin-top:3px}.duplicate-badge{background:#fff3cd;color:#775a00}.relation-badge{background:#eef2ff;color:#43518f}
+.family-group{display:flex;flex-direction:column;align-items:center}.family-branch-label{color:var(--muted);font-size:11px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:2px 9px;margin-bottom:2px;white-space:nowrap}
+.tree-empty{padding:24px;color:var(--muted)}
+.add-user{border:1px solid #cfe0d2;background:#f6fbf7;border-radius:16px;padding:16px;margin:14px 0}.add-user h3{margin:0 0 6px;color:var(--green)}.admin-warning{background:#fff3cd;border:1px solid #ecd9a8;border-radius:12px;padding:10px 12px;line-height:1.9;font-size:13px}.user-actions{display:flex;gap:6px;flex-wrap:wrap}.user-actions button{padding:8px 10px;font-size:12px}
 .combobox{position:relative;margin-top:6px}.combobox input{margin-top:0;padding-left:42px}.combo-clear{position:absolute;left:5px;top:5px;width:34px;height:34px;padding:0;border-radius:9px;background:#e8efe9;color:var(--green);font-size:18px}.combo-list{position:absolute;z-index:30;right:0;left:0;top:calc(100% + 4px);max-height:300px;overflow:auto;background:#fff;border:1px solid #bfcfc2;border-radius:14px;box-shadow:0 16px 36px #2030282b;padding:6px}.combo-option{display:block;width:100%;text-align:right;background:#fff;color:var(--ink);font-weight:500;padding:10px 11px;border-radius:10px;line-height:1.8}.combo-option:hover,.combo-option.active{background:#e8f3eb}.combo-option .meta{display:block;color:var(--muted);font-size:12px}.combo-empty{padding:13px;color:var(--muted);line-height:1.9}.combo-selected{margin-top:5px;color:var(--green);font-size:12px;line-height:1.8;min-height:18px}td .combobox{min-width:210px}
 .person{background:#fff;border:2px solid var(--line);border-radius:18px;padding:15px;margin:12px 0;cursor:pointer;transition:.15s}.person:hover,.person.selected{border-color:var(--green2);transform:translateY(-2px)}
 .person .name{font-weight:800;font-size:18px}.person .meta{color:var(--muted);font-size:13px;margin-top:6px;line-height:1.8}
@@ -32,7 +55,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:11px;border-bottom:1px s
 .notice{border-right:5px solid var(--gold);background:#fffaf0;padding:14px;border-radius:12px;line-height:2}.hidden{display:none!important}
 .detail ul{line-height:2.1;padding-right:20px}.small{color:var(--muted);font-size:13px;line-height:1.9}.error{color:var(--danger);line-height:1.9}.ok{color:var(--green);line-height:1.9}
 .check{display:flex;gap:8px;align-items:center}.check input{width:auto;margin:0}code{direction:ltr;unicode-bidi:embed}
-@media(max-width:640px){.hero h1{font-size:27px}.wrap{padding:12px}.tree-person{min-width:155px}.tree ul{padding-right:18px}.tree li{padding-right:16px}.tree li::before{width:16px}}
+@media(max-width:640px){.hero h1{font-size:27px}.wrap{padding:12px}.tree-person{width:108px;min-height:62px}.tree-canvas{padding:16px 14px 24px}.tree-canvas li{padding-inline:6px}}
 </style>
 </head>
 <body>
@@ -90,12 +113,17 @@ table{width:100%;border-collapse:collapse}th,td{padding:11px;border-bottom:1px s
 
     <section id="tab-tree" class="tab card">
       <h2>درخت مشترک خانواده</h2>
-      <p class="small">روی هر نفر بزن تا جزئیاتش را ببینی. شاخه‌ها را با دکمه‌ی «باز کردن» و «بستن» باز و بسته کن؛ برای درخت‌های بزرگ، صفحه را افقی و عمودی حرکت بده.</p>
-      <div class="tree-controls">
-        <button type="button" class="secondary" id="expandTreeBtn">باز کردن همه‌ی شاخه‌ها</button>
+      <p class="small">جد یا زوج اصلی بالا قرار می‌گیرد و فرزندان با خط‌های شاخه‌ای زیر او دیده می‌شوند. روی هر نفر بزن تا جزئیاتش را ببینی؛ با دکمه‌ی + و − شاخه‌ها را باز و بسته کن و درخت را با کشیدن یا اسکرول حرکت بده.</p>
+      <div class="tree-controls" aria-label="کنترل‌های درخت">
+        <button type="button" class="secondary" id="expandTreeBtn">باز کردن همه</button>
         <button type="button" class="secondary" id="collapseTreeBtn">بستن شاخه‌ها</button>
+        <button type="button" class="secondary" id="zoomOutTreeBtn" aria-label="کوچک‌تر کردن درخت">−</button>
+        <span class="tree-zoom-label" id="treeZoomLabel">۱۰۰٪</span>
+        <button type="button" class="secondary" id="zoomInTreeBtn" aria-label="بزرگ‌تر کردن درخت">+</button>
+        <button type="button" class="secondary" id="fitTreeBtn">جا دادن در صفحه</button>
+        <button type="button" class="secondary" id="resetTreeBtn">نمای پیش‌فرض</button>
       </div>
-      <div id="tree" class="tree" aria-label="نمای درختی خانواده"></div>
+      <div id="tree" class="tree-viewport" aria-label="نمای درختی خانواده"></div>
       <div id="detail" class="detail notice">یک نفر را از درخت انتخاب کن.</div>
     </section>
 
@@ -201,9 +229,43 @@ table{width:100%;border-collapse:collapse}th,td{padding:11px;border-bottom:1px s
 
     <section id="tab-users" class="tab card hidden">
       <h2>کاربران خانواده</h2>
-      <p class="notice">برای ساخت حساب تازه، مدیر اول در Supabase Dashboard بخش Authentication یک کاربر می‌سازد. پروفایل او اینجا غیرفعال ظاهر می‌شود؛ بعد نقش، شخص و شاخه‌اش را تعیین و فعالش کن. رمز هیچ‌وقت داخل این برنامه یا دیتابیس خانواده ذخیره نمی‌شود.</p>
+      <p class="notice">تو مدیر اصلی هستی و می‌توانی همین‌جا برای بستگان حساب بسازی. نقش پیش‌فرض «بیننده» است و فقط دسترسی خواندن دارد. رمز موقت را امن به خود شخص بده؛ رمز در دیتابیس خانواده یا GitHub ذخیره نمی‌شود.</p>
+      <form id="addUserForm" class="add-user hidden">
+        <h3>افزودن کاربر تازه</h3>
+        <p class="small">نام کاربری با حروف انگلیسی کوچک، عدد، نقطه، خط تیره یا زیرخط باشد؛ مثلاً <code>cousin.ali</code>. ایمیل اختیاری است.</p>
+        <div class="formgrid">
+          <label>نام نمایشی<input name="display_name" required autocomplete="off" placeholder="مثلاً علی نوروزی"></label>
+          <label>نام کاربری<input name="username" required dir="ltr" autocomplete="off" pattern="[a-z0-9][a-z0-9._-]{2,31}" placeholder="ali.norouzi"></label>
+          <label>ایمیل واقعی (اختیاری)<input name="email" type="email" dir="ltr" autocomplete="off" placeholder="name@example.com"></label>
+          <label>نقش<select name="role" id="newUserRole">
+            <option value="viewer" selected>بیننده ـ فقط خواندن</option>
+            <option value="contributor">مشارکت‌کننده ـ پیشنهاد تغییر با تأیید مدیر</option>
+            <option value="branch_editor">ویرایشگر شاخه</option>
+            <option value="admin">مدیر کل</option>
+          </select></label>
+          <label>رمز موقت<input name="password" type="password" required minlength="10" autocomplete="new-password"></label>
+          <label>تکرار رمز موقت<input name="password_confirm" type="password" required minlength="10" autocomplete="new-password"></label>
+          <label>شخص متناظر در درخت<div class="combobox" id="newUserPersonSelect" data-combo="new_user_person_id">
+            <input type="hidden" name="person_id">
+            <input class="combo-input" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" placeholder="جست‌وجوی نام یا تاریخ تولد...">
+            <button type="button" class="combo-clear hidden" aria-label="پاک کردن انتخاب">×</button>
+            <div class="combo-list hidden" role="listbox"></div>
+            <div class="combo-selected" aria-live="polite"></div>
+          </div></label>
+          <label id="newUserBranchField">شخص شروع شاخه<div class="combobox" id="newUserBranchSelect" data-combo="new_user_branch_root_person_id">
+            <input type="hidden" name="branch_root_person_id">
+            <input class="combo-input" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" placeholder="برای ویرایشگر شاخه الزامی است...">
+            <button type="button" class="combo-clear hidden" aria-label="پاک کردن انتخاب">×</button>
+            <div class="combo-list hidden" role="listbox"></div>
+            <div class="combo-selected" aria-live="polite"></div>
+          </div></label>
+        </div>
+        <p id="newUserAdminWarning" class="admin-warning hidden">⚠️ مدیر کل به همه‌ی اطلاعات و مدیریت کاربران دسترسی دارد. فقط به شخص کاملاً مطمئن این نقش را بده.</p>
+        <div class="actions"><button id="addUserBtn">ساخت کاربر</button></div>
+        <p id="addUserMessage" class="ok" aria-live="polite"></p>
+      </form>
       <div style="overflow-x:auto">
-        <table><thead><tr><th>نام کاربری</th><th>نام</th><th>نقش</th><th>شخص</th><th>شروع شاخه</th><th>فعال</th><th></th></tr></thead>
+        <table><thead><tr><th>نام کاربری</th><th>نام</th><th>نقش</th><th>شخص</th><th>شروع شاخه</th><th>فعال</th><th>عملیات</th></tr></thead>
         <tbody id="usersBody"></tbody></table>
       </div>
       <p id="usersMessage" class="ok"></p>

@@ -126,6 +126,12 @@
     const spouseIdsOf = personId => [...new Set(familiesOf(personId)
       .map(family => family.partner1_id === personId ? family.partner2_id : family.partner1_id)
       .filter(id => id && byId.has(id)))];
+    const relationTypesFor = (familyId, childId) => {
+      const link = familyChildren.find(item => item.family_id === familyId && item.child_id === childId);
+      if (!link) return [];
+      return [...new Set([link.relation_to_partner1, link.relation_to_partner2]
+        .filter(value => value && value !== 'biological'))];
+    };
     const childGroupsOf = personId => familiesOf(personId).map(family => ({
       familyId: family.id,
       spouseId: family.partner1_id === personId ? family.partner2_id : family.partner1_id,
@@ -152,7 +158,7 @@
 
     const rendered = new Set();
     const expandableKeys = new Set();
-    function buildNode(personId, depth, path) {
+    function buildNode(personId, depth, path, relationTypes = []) {
       const person = byId.get(personId);
       const groups = childGroupsOf(personId);
       const childCount = new Set(groups.flatMap(group => group.childIds)).size;
@@ -164,7 +170,7 @@
       const node = {
         key: personId, personId, depth, spouseIds: spouseIdsOf(personId),
         childCount, hasChildren: childCount > 0, collapsed: isCollapsed,
-        duplicate, cycle, childGroups: []
+        duplicate, cycle, relationTypes, childGroups: []
       };
       if (cycle || duplicate) return node;
       rendered.add(personId);
@@ -173,7 +179,7 @@
         node.childGroups = groups.map(group => ({
           familyId: group.familyId,
           spouseId: group.spouseId && byId.has(group.spouseId) ? group.spouseId : null,
-          children: group.childIds.map(childId => buildNode(childId, depth + 1, nextPath))
+          children: group.childIds.map(childId => buildNode(childId, depth + 1, nextPath, relationTypesFor(group.familyId, childId)))
         }));
       }
       return node;

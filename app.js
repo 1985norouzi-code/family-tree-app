@@ -30,6 +30,8 @@ let expandedTreeKeys = new Set();
 let collapsedTreeKeys = new Set();
 let expandAllTree = false;
 let lastTreeModel = { roots: [], expandableKeys: [], allExpandableKeys: [] };
+let treeZoom = 0.9;
+let treeDragMoved = false;
 const comboStates = new WeakMap();
 
 const demoPersons = [
@@ -131,7 +133,9 @@ async function enterApp(profile) {
   $('#roleText').textContent = `نقش شما: ${roleNames[profile.role] || profile.role}` +
     (branch ? ` ـ شاخه‌ی ${personLabel(branch)}` : '') +
     (demoMode ? ' ـ هیچ داده‌ای ذخیره نمی‌شود' : '');
-  $('#usersTab').classList.toggle('hidden', profile.role !== 'admin');
+  const isActiveAdmin = profile.role === 'admin' && profile.is_active !== false;
+  $('#usersTab').classList.toggle('hidden', !isActiveAdmin);
+  $('#addUserForm').classList.toggle('hidden', !isActiveAdmin);
   $('#auditTab').classList.toggle('hidden', profile.role !== 'admin');
   $('#personTab').classList.toggle('hidden', profile.role === 'viewer');
   $('#linkTab').classList.toggle('hidden', profile.role === 'viewer');
@@ -392,37 +396,78 @@ function familyLabel(family) {
   const partners = [personById(family.partner1_id), personById(family.partner2_id)].filter(Boolean);
   return partners.map(personLabel).join(' و ') || 'خانواده‌ی بدون نام';
 }
-function treePersonHtml(person) {
+const branchPalette = ['#22804e', '#2f6f9f', '#8a5aa6', '#b07d19', '#b5526b', '#3d7a78'];
+function compactDate(value) {
+  const text = String(value || '').trim();
+  const year = text.match(/[0-9۰-۹٠-٩]{4}/)?.[0];
+  return year || text;
+}
+function treePersonHtml(person, options = {}) {
   if (!person) return '';
-  return `<article class="tree-person ${person.id === selectedId ? 'selected' : ''}" data-person-id="${escapeHtml(person.id)}" tabindex="0">
-    <div class="name">${person.gender === 'F' ? '👩' : person.gender === 'M' ? '👨' : '👤'} ${escapeHtml(fullName(person))}</div>
-    <div class="meta">${escapeHtml(personLabel(person).split(' — ').slice(1).join(' — '))}</div>
+  const birth = window.FamilyUi.birthDate(person);
+  const death = window.FamilyUi.deathDate(person);
+  const duplicateName = options.duplicateNames?.has(window.FamilyUi.normalizeSearch(fullName(person)));
+  const meta = [
+    birth ? `تولد ${duplicateName ? birth : compactDate(birth)}` : 'تولد نامشخص',
+    death ? `فوت ${compactDate(death)}` : ''
+  ].filter(Boolean).join(' ـ ');
+  return `<article class="tree-person ${options.spouse ? 'spouse' : ''} ${person.id === selectedId ? 'selected' : ''}" data-person-id="${escapeHtml(person.id)}" tabindex="0" title="${escapeHtml(personLabel(person))}">
+    <div class="avatar">${person.gender === 'F' ? '👩' : person.gender === 'M' ? '👨' : '👤'}</div>
+    <div class="name">${escapeHtml(fullName(person))}</div>
+    <div class="meta">${escapeHtml(meta)}</div>
   </article>`;
 }
-function treeNodeHtml(node) {
+function treeNodeHtml(node, context) {
   const person = personById(node.personId);
   const spouses = node.spouseIds.map(personById).filter(Boolean);
+  const hasVisibleChildren = !node.collapsed && node.childGroups.some(group => group.children.length);
   const toggle = node.hasChildren && !node.duplicate && !node.cycle
-    ? `<button type="button" class="branch-toggle" data-tree-toggle="${escapeHtml(node.key)}" aria-expanded="${!node.collapsed}">${node.collapsed ? `＋ باز کردن (${faNumber(node.childCount)} فرزند)` : '－ بستن شاخه'}</button>` : '';
-  const badge = node.cycle ? '<span class="duplicate-badge">چرخه‌ی خانوادگی؛ ادامه داده نمی‌شود</span>'
-    : node.duplicate ? '<span class="duplicate-badge">در شاخه‌ی دیگری هم آمده است</span>' : '';
-  const groups = node.childGroups.map(group => {
+    ? `<button type="button" class="branch-toggle" data-tree-toggle="${escapeHtml(node.key)}" aria-expanded="${!node.collapsed}" title="${node.collapsed ? 'باز کردن شاخه' : 'بستن شاخه'}">${node.collapsed ? `+ ${faNumber(node.childCount)}` : '−'}</button>` : '';
+  const badges = [
+    node.cycle ? '<span class="duplicate-badge">چرخه؛ ادامه ندارد</span>' : '',
+    node.duplicate ? '<span class="duplicate-badge">در شاخه‌ی دیگر هم هست</span>' : '',
+    ...(node.relationTypes || []).map(type => `<span class="relation-badge">${escapeHtml(relationNames[type] || type)}</span>`)
+  ].filter(Boolean).join(' ');
+  const groups = hasVisibleChildren ? node.childGroups.map((group, groupIndex) => {
     const spouse = personById(group.spouseId);
-    const label = node.childGroups.length > 1 && spouse
-      ? `<div class="family-branch-label">فرزندان با ${escapeHtml(personLabel(spouse))}</div>` : '';
-    return `<div class="family-branch">${label}<ul>${group.children.map(treeNodeHtml).join('')}</ul></div>`;
-  }).join('');
-  return `<li><div class="tree-node"><div class="tree-couple">${treePersonHtml(person)}${spouses.map(spouse =>
-    `<span class="spouse-link" aria-label="همسر">＋</span>${treePersonHtml(spouse)}`).join('')}</div>${toggle}</div>${badge}${groups}</li>`;
+    const tone = branchPalette[(context.tone + groupIndex + node.depth) % branchPalette.length];
+    const children = `<ul>${group.children.map(child => treeNodeHtml(child, { ...context, tone: (context.tone + groupIndex) % branchPalette.length })).join('')}</ul>`;
+    if (node.childGroups.length > 1 && spouse) {
+      return `<li class="family-group" style="--branch:${tone}"><div class="family-branch-label">فرزندان با ${escapeHtml(fullName(spouse))}</div>${children}</li>`;
+    }
+    return group.children.map(child => treeNodeHtml(child, { ...context, tone })).join('');
+  }).join('') : '';
+  const childrenHtml = hasVisibleChildren ? `<ul>${groups}</ul>` : '';
+  return `<li style="--branch:${branchPalette[context.tone % branchPalette.length]}">
+    <div class="tree-unit ${node.hasChildren ? 'has-children' : ''} ${hasVisibleChildren ? 'expanded' : ''}">
+      <div class="tree-couple">${treePersonHtml(person, context)}${spouses.map(spouse =>
+        `<span class="spouse-link" aria-label="همسر">♥</span>${treePersonHtml(spouse, { ...context, spouse: true })}`).join('')}</div>
+      ${badges ? `<div>${badges}</div>` : ''}
+      ${toggle}
+    </div>${childrenHtml}</li>`;
+}
+function applyTreeZoom() {
+  const canvas = $('#treeCanvas');
+  if (!canvas) return;
+  canvas.style.zoom = String(treeZoom);
+  $('#treeZoomLabel').textContent = `${faNumber(Math.round(treeZoom * 100))}٪`;
 }
 function renderTree() {
   lastTreeModel = window.FamilyUi.buildTreeModel(
     { persons, families, familyChildren },
     { defaultDepth: 2, expandedKeys: expandedTreeKeys, collapsedKeys: collapsedTreeKeys, expandAll: expandAllTree }
   );
+  const nameCounts = new Map();
+  for (const person of persons) {
+    const key = window.FamilyUi.normalizeSearch(fullName(person));
+    nameCounts.set(key, (nameCounts.get(key) || 0) + 1);
+  }
+  const duplicateNames = new Set([...nameCounts].filter(([, count]) => count > 1).map(([key]) => key));
   $('#tree').innerHTML = lastTreeModel.roots.length
-    ? `<ul>${lastTreeModel.roots.map(treeNodeHtml).join('')}</ul>`
-    : '<p>هنوز کسی در درخت ثبت نشده است.</p>';
+    ? `<div class="tree-canvas" id="treeCanvas"><ul>${lastTreeModel.roots.map((root, index) =>
+        treeNodeHtml(root, { duplicateNames, tone: index })).join('')}</ul></div>`
+    : '<p class="tree-empty">هنوز کسی در درخت ثبت نشده است.</p>';
+  applyTreeZoom();
 }
 
 function render() {
@@ -445,6 +490,8 @@ function render() {
   setComboItems($('#spouseSelect'), personComboItems(candidates), { emptyLabel: 'بدون همسر / بعداً' });
   setComboItems($('#childSelect'), personComboItems(persons), { required: true });
   setComboItems($('#familySelect'), familyComboItems(), { required: true });
+  setComboItems($('#newUserPersonSelect'), personComboItems(persons), { emptyLabel: 'بدون شخص متناظر' });
+  setComboItems($('#newUserBranchSelect'), personComboItems(persons), { emptyLabel: 'بدون شروع شاخه' });
 
   renderDetail();
   renderRequests();
@@ -479,6 +526,7 @@ function renderDetail() {
   $('#editSelectedBtn')?.addEventListener('click', () => fillPersonForm(person));
 }
 document.addEventListener('click', event => {
+  if (treeDragMoved) { treeDragMoved = false; return; }
   const toggle = event.target.closest('[data-tree-toggle]');
   if (toggle) {
     const key = toggle.dataset.treeToggle;
@@ -523,6 +571,52 @@ $('#collapseTreeBtn').addEventListener('click', () => {
   collapsedTreeKeys = new Set(lastTreeModel.allExpandableKeys);
   renderTree();
 });
+function setTreeZoom(value) {
+  treeZoom = Math.max(0.45, Math.min(1.5, value));
+  applyTreeZoom();
+}
+$('#zoomInTreeBtn').addEventListener('click', () => setTreeZoom(treeZoom + 0.1));
+$('#zoomOutTreeBtn').addEventListener('click', () => setTreeZoom(treeZoom - 0.1));
+$('#fitTreeBtn').addEventListener('click', () => {
+  const viewport = $('#tree');
+  const canvas = $('#treeCanvas');
+  if (!canvas) return;
+  const unzoomedWidth = canvas.scrollWidth / treeZoom;
+  setTreeZoom(Math.min(1, Math.max(0.45, (viewport.clientWidth - 24) / unzoomedWidth)));
+  viewport.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
+});
+$('#resetTreeBtn').addEventListener('click', () => {
+  expandAllTree = false;
+  expandedTreeKeys.clear();
+  collapsedTreeKeys.clear();
+  treeZoom = 0.9;
+  renderTree();
+  $('#tree').scrollTo({ left: 0, top: 0, behavior: 'smooth' });
+});
+(() => {
+  const viewport = $('#tree');
+  let dragging = false, startX = 0, startY = 0, startLeft = 0, startTop = 0;
+  viewport.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    dragging = true; treeDragMoved = false;
+    startX = event.clientX; startY = event.clientY;
+    startLeft = viewport.scrollLeft; startTop = viewport.scrollTop;
+  });
+  viewport.addEventListener('pointermove', event => {
+    if (!dragging) return;
+    const dx = event.clientX - startX, dy = event.clientY - startY;
+    if (Math.abs(dx) + Math.abs(dy) > 5) {
+      treeDragMoved = true;
+      viewport.classList.add('dragging');
+    }
+    viewport.scrollLeft = startLeft - dx;
+    viewport.scrollTop = startTop - dy;
+  });
+  const stop = () => { dragging = false; viewport.classList.remove('dragging'); setTimeout(() => { treeDragMoved = false; }, 80); };
+  viewport.addEventListener('pointerup', stop);
+  viewport.addEventListener('pointercancel', stop);
+  viewport.addEventListener('pointerleave', stop);
+})();
 
 function fillPersonForm(person) {
   const form = $('#personForm');
@@ -817,9 +911,119 @@ function profilePersonCombo(profile, field) {
     <div class="combo-selected" aria-live="polite"></div>
   </div>`;
 }
+async function invokeAdminUserFunction(payload) {
+  const client = await getSupabase();
+  const { data, error } = await client.functions.invoke('admin-create-user', { body: payload });
+  if (error) {
+    let message = error.message || 'عملیات کاربر انجام نشد.';
+    try {
+      const details = await error.context?.json?.();
+      if (details?.error) message = details.error;
+    } catch {}
+    throw new Error(message);
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+function validateNewUser(values) {
+  if (!values.display_name) return 'نام نمایشی را وارد کن.';
+  if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(values.username)) {
+    return 'نام کاربری باید ۳ تا ۳۲ نویسه و فقط شامل حروف انگلیسی کوچک، عدد، نقطه، خط تیره یا زیرخط باشد.';
+  }
+  if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) return 'ایمیل معتبر نیست.';
+  if (!values.password || values.password.length < 10) return 'رمز موقت باید دست‌کم ۱۰ نویسه باشد.';
+  if (values.password !== values.password_confirm) return 'رمز موقت و تکرار آن یکی نیستند.';
+  if (!['viewer','contributor','branch_editor','admin'].includes(values.role)) return 'نقش انتخاب‌شده معتبر نیست.';
+  if (values.role === 'branch_editor' && !values.branch_root_person_id) {
+    return 'برای ویرایشگر شاخه، شخص شروع شاخه را از فهرست جست‌وجو انتخاب کن.';
+  }
+  if (profiles.some(profile => profile.username?.toLowerCase() === values.username)) {
+    return 'این نام کاربری قبلاً استفاده شده است.';
+  }
+  return '';
+}
+function updateNewUserRoleUi() {
+  const role = $('#newUserRole').value;
+  $('#newUserAdminWarning').classList.toggle('hidden', role !== 'admin');
+  $('#newUserBranchField').style.opacity = role === 'branch_editor' ? '1' : '.72';
+}
+$('#newUserRole').addEventListener('change', updateNewUserRoleUi);
+$('#addUserForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.target;
+  const message = $('#addUserMessage');
+  message.className = 'ok';
+  if (currentProfile?.role !== 'admin' || !currentProfile.is_active) {
+    message.textContent = 'فقط مدیر فعال می‌تواند کاربر بسازد.';
+    message.className = 'error';
+    return;
+  }
+  const data = new FormData(form);
+  const values = {
+    action: 'create_user',
+    display_name: String(data.get('display_name') || '').trim(),
+    username: String(data.get('username') || '').trim().toLowerCase(),
+    email: String(data.get('email') || '').trim().toLowerCase() || null,
+    password: String(data.get('password') || ''),
+    password_confirm: String(data.get('password_confirm') || ''),
+    role: String(data.get('role') || 'viewer'),
+    person_id: String(data.get('person_id') || '') || null,
+    branch_root_person_id: String(data.get('branch_root_person_id') || '') || null
+  };
+  const validationError = validateNewUser(values);
+  if (validationError) {
+    message.textContent = validationError;
+    message.className = 'error';
+    return;
+  }
+  if (values.role === 'admin' && !confirm('این کاربر مدیر کل می‌شود و به همه‌چیز دسترسی خواهد داشت. مطمئنی؟')) return;
+
+  const clearPasswords = () => {
+    form.elements.password.value = '';
+    form.elements.password_confirm.value = '';
+  };
+  if (demoMode) {
+    profiles = [...profiles, {
+      id: `demo-user-${Date.now()}`, username: values.username,
+      display_name: values.display_name, role: values.role,
+      person_id: values.person_id, branch_root_person_id: values.branch_root_person_id,
+      is_active: true
+    }];
+    clearPasswords();
+    message.textContent = 'در حالت نمایش، ساخت کاربر فقط شبیه‌سازی شد؛ رمز ذخیره یا فرستاده نشد و حساب واقعی ساخته نشد.';
+    renderUsers();
+    $('#statUsers').textContent = faNumber(profiles.length);
+    return;
+  }
+
+  $('#addUserBtn').disabled = true;
+  message.textContent = 'در حال ساخت کاربر...';
+  try {
+    const { password_confirm, ...payload } = values;
+    const result = await invokeAdminUserFunction(payload);
+    clearPasswords();
+    form.reset();
+    form.elements.role.value = 'viewer';
+    setComboValue($('#newUserPersonSelect'), '');
+    setComboValue($('#newUserBranchSelect'), '');
+    updateNewUserRoleUi();
+    await loadData();
+    message.textContent = `کاربر ${result?.profile?.username || values.username} با نقش ${roleNames[values.role]} ساخته و فعال شد. رمز موقت را امن به خودش بده.`;
+  } catch (error) {
+    clearPasswords();
+    message.textContent = error.message || 'ساخت کاربر انجام نشد.';
+    message.className = 'error';
+  } finally {
+    $('#addUserBtn').disabled = false;
+  }
+});
+
 function renderUsers() {
   const body = $('#usersBody');
-  if (currentProfile?.role !== 'admin') {
+  const isActiveAdmin = currentProfile?.role === 'admin' && currentProfile.is_active !== false;
+  $('#addUserForm').classList.toggle('hidden', !isActiveAdmin);
+  updateNewUserRoleUi();
+  if (!isActiveAdmin) {
     body.innerHTML = '';
     return;
   }
@@ -830,32 +1034,84 @@ function renderUsers() {
       `<option value="${value}" ${profile.role === value ? 'selected' : ''}>${label}</option>`).join('')}</select></td>
     <td>${profilePersonCombo(profile, 'person_id')}</td>
     <td>${profilePersonCombo(profile, 'branch_root_person_id')}</td>
-    <td><input type="checkbox" data-field="is_active" ${profile.is_active ? 'checked' : ''} style="width:auto"></td>
-    <td><button type="button" data-save-profile="${escapeHtml(profile.id)}">ذخیره</button></td>
+    <td><input type="checkbox" data-field="is_active" ${profile.is_active ? 'checked' : ''} disabled style="width:auto" aria-label="وضعیت فعال"></td>
+    <td><div class="user-actions">
+      <button type="button" data-save-profile="${escapeHtml(profile.id)}">ذخیره</button>
+      <button type="button" class="secondary" data-reset-password="${escapeHtml(profile.id)}">رمز تازه</button>
+      <button type="button" class="secondary" data-toggle-active="${escapeHtml(profile.id)}" ${profile.id === currentProfile.id ? 'disabled title="نمی‌توانی حساب خودت را غیرفعال کنی"' : ''}>${profile.is_active ? 'غیرفعال کردن' : 'فعال کردن'}</button>
+    </div></td>
   </tr>`).join('');
   body.querySelectorAll('.profile-combo').forEach(element =>
     setComboItems(element, personComboItems(persons), { emptyLabel: 'بدون شخص' }));
   body.querySelectorAll('[data-save-profile]').forEach(button => {
     button.addEventListener('click', async () => {
-      if (demoMode) return;
+      if (demoMode) {
+        $('#usersMessage').textContent = 'در حالت نمایش چیزی ذخیره نمی‌شود.';
+        return;
+      }
       const row = button.closest('[data-profile-row]');
       const value = field => row.querySelector(`[data-field="${field}"]`);
       const payload = {
         display_name: value('display_name').value.trim(),
         role: value('role').value,
         person_id: value('person_id').value || null,
-        branch_root_person_id: value('branch_root_person_id').value || null,
-        is_active: value('is_active').checked
+        branch_root_person_id: value('branch_root_person_id').value || null
       };
       if (payload.role === 'branch_editor' && !payload.branch_root_person_id) {
         $('#usersMessage').textContent = 'برای ویرایشگر شاخه باید شخص شروع شاخه انتخاب شود.';
         return;
       }
+      if (payload.role === 'admin' && button.dataset.saveProfile !== currentProfile.id &&
+          profiles.find(profile => profile.id === button.dataset.saveProfile)?.role !== 'admin' &&
+          !confirm('این کاربر مدیر کل می‌شود و به همه‌چیز دسترسی خواهد داشت. مطمئنی؟')) return;
       try {
         const client = await getSupabase();
         const { error } = await client.from('profiles').update(payload).eq('id', button.dataset.saveProfile);
         if (error) throw error;
         $('#usersMessage').textContent = 'حساب کاربر ذخیره شد.';
+        await loadData();
+      } catch (error) {
+        $('#usersMessage').textContent = error.message;
+      }
+    });
+  });
+  body.querySelectorAll('[data-reset-password]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const profile = profiles.find(item => item.id === button.dataset.resetPassword);
+      if (demoMode) {
+        $('#usersMessage').textContent = 'در حالت نمایش رمز واقعی تغییر نمی‌کند.';
+        return;
+      }
+      const password = prompt(`رمز موقت تازه برای ${profile?.username || 'کاربر'} را وارد کن (دست‌کم ۱۰ نویسه):`);
+      if (password === null) return;
+      const confirmation = prompt('رمز موقت تازه را دوباره وارد کن:');
+      if (confirmation === null) return;
+      if (password.length < 10 || password !== confirmation) {
+        $('#usersMessage').textContent = 'رمز باید دست‌کم ۱۰ نویسه باشد و هر دو بار یکسان وارد شود.';
+        return;
+      }
+      try {
+        await invokeAdminUserFunction({ action: 'reset_password', user_id: profile.id, password });
+        $('#usersMessage').textContent = `رمز ${profile.username} عوض شد؛ رمز تازه را امن به خودش بده.`;
+      } catch (error) {
+        $('#usersMessage').textContent = error.message;
+      }
+    });
+  });
+  body.querySelectorAll('[data-toggle-active]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const profile = profiles.find(item => item.id === button.dataset.toggleActive);
+      if (!profile || profile.id === currentProfile.id) return;
+      if (demoMode) {
+        profile.is_active = !profile.is_active;
+        renderUsers();
+        return;
+      }
+      const nextActive = !profile.is_active;
+      if (!confirm(nextActive ? `حساب ${profile.username} فعال شود؟` : `حساب ${profile.username} غیرفعال شود؟`)) return;
+      try {
+        await invokeAdminUserFunction({ action: 'set_active', user_id: profile.id, is_active: nextActive });
+        $('#usersMessage').textContent = nextActive ? 'حساب فعال شد.' : 'حساب غیرفعال شد.';
         await loadData();
       } catch (error) {
         $('#usersMessage').textContent = error.message;
