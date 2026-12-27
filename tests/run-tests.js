@@ -106,6 +106,33 @@ const collapsedTree = buildTreeModel(duplicateContext, {expandAll:true, collapse
 assert.equal(collapsedTree.roots[0].collapsed, true);
 assert.equal(collapsedTree.roots[0].childGroups.length, 0);
 assert.ok(initialTree.allExpandableKeys.includes('n1'));
+assert.deepEqual(dadNode.childGroups[0].children[1].childGroups[0].children[0].relationTypes, ['step']);
+
+const largePersons = [];
+const largeFamilies = [];
+const largeLinks = [];
+for (let generation = 0; generation < 6; generation++) {
+  const count = 2 ** generation;
+  for (let i = 0; i < count; i++) {
+    largePersons.push({id:`L${generation}-${i}`,first_name:`نفر ${generation}-${i}`,last_name:'آزمایشی',birth_date_persian:String(1300 + generation * 25)});
+  }
+}
+for (let generation = 0; generation < 5; generation++) {
+  for (let i = 0; i < 2 ** generation; i++) {
+    const familyId = `LF${generation}-${i}`;
+    largeFamilies.push({id:familyId,partner1_id:`L${generation}-${i}`,partner2_id:null});
+    for (const childIndex of [i * 2, i * 2 + 1]) {
+      largeLinks.push({family_id:familyId,child_id:`L${generation + 1}-${childIndex}`,relation_to_partner1:'biological',relation_to_partner2:'biological'});
+    }
+  }
+}
+const largeTree = buildTreeModel({persons:largePersons,families:largeFamilies,familyChildren:largeLinks}, {defaultDepth:2});
+assert.equal(largePersons.length, 63);
+assert.equal(largeTree.roots.length, 1);
+assert.equal(largeTree.roots[0].childGroups[0].children.length, 2);
+assert.equal(largeTree.roots[0].childGroups[0].children[0].childGroups[0].children[0].collapsed, true);
+const largeExpanded = buildTreeModel({persons:largePersons,families:largeFamilies,familyChildren:largeLinks}, {expandAll:true});
+assert.equal(largeExpanded.roots[0].childGroups[0].children[1].childGroups[0].children[0].childGroups[0].children.length, 2);
 
 const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 assert.match(indexHtml, /id="fatherSelect" data-combo="father_id"/);
@@ -115,4 +142,32 @@ assert.match(indexHtml, /ui-helpers\.js/);
 assert.match(app, /setComboItems\(\$\('#spouseSelect'\)/);
 assert.match(app, /data-tree-toggle/);
 assert.match(app, /profilePersonCombo/);
+assert.match(indexHtml, /id="addUserForm"/);
+assert.match(indexHtml, /<option value="viewer" selected>بیننده/);
+assert.match(indexHtml, /id="newUserPersonSelect"/);
+assert.match(indexHtml, /id="newUserBranchSelect"/);
+assert.match(indexHtml, /id="zoomInTreeBtn"/);
+assert.match(indexHtml, /class="tree-viewport"/);
+assert.match(app, /functions\.invoke\('admin-create-user'/);
+assert.match(app, /action: 'reset_password'/);
+assert.match(app, /action: 'set_active'/);
+assert.match(app, /در حالت نمایش، ساخت کاربر فقط شبیه‌سازی شد/);
+assert.doesNotMatch(app, /SUPABASE_SERVICE_ROLE_KEY|service_role/i);
+assert.match(app, /tree-canvas/);
+assert.match(app, /branchPalette/);
+assert.match(app, /fitTreeBtn/);
+const edgeFunction = fs.readFileSync(path.join(root, 'supabase/functions/admin-create-user/index.ts'), 'utf8');
+assert.match(edgeFunction, /SUPABASE_SERVICE_ROLE_KEY/);
+assert.match(edgeFunction, /requireActiveAdmin/);
+assert.match(edgeFunction, /profile\?\.role !== "admin"/);
+assert.match(edgeFunction, /email_confirm: true/);
+assert.match(edgeFunction, /username@family-tree\.local|family-tree\.local/);
+assert.match(edgeFunction, /deleteAuthUser\(userId\)/);
+assert.match(edgeFunction, /https:\/\/1985norouzi-code\.github\.io/);
+assert.doesNotMatch(edgeFunction, /console\.(log|error|warn)/);
+const supabaseConfig = fs.readFileSync(path.join(root, 'supabase/config.toml'), 'utf8');
+assert.match(supabaseConfig, /\[functions\.admin-create-user\][\s\S]*verify_jwt = true/);
+const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+assert.match(readme, /supabase functions deploy admin-create-user/);
+assert.match(readme, /هرگز نباید در `config\.js`/);
 console.log('Duplicate labels, combobox filtering, and tree model checks passed.');
