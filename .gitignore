@@ -1,5 +1,4 @@
-# تنظیمات محلی/استقرار؛ کلید publishable در config.example.js نیست و مقدار واقعی جدا وارد می‌شود.
-config.js
+# config.js فقط کلید publishable مرورگر را دارد؛ رازها هرگز وارد Git نشوند.
 .env
 .env.*
 !.env.example

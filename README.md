@@ -4,7 +4,8 @@
 
 ## وضعیت فعلی
 
-- ریپوزیتوری خصوصی GitHub: `https://github.com/1985norouzi-code/family-tree-app`
+- ریپوزیتوری عمومی و متن‌باز GitHub: `https://github.com/1985norouzi-code/family-tree-app`
+- مشارکت با Issue و Pull Request خوش‌آمد است؛ راهنما در `CONTRIBUTING.md` است.
 - پروژه‌ی رایگان Supabase با نام `family-tree` در فرانکفورت:
   `https://cuvpickugwkjoaxlhnjc.supabase.co`
 - رابط برنامه به Supabase Auth و دیتابیس وصل شده است.
@@ -63,14 +64,14 @@ change_requests ─ change_log
 1. در Supabase به **Project Settings > API Keys** بروید.
 2. فقط **publishable key** پروژه را بردارید.
 3. از `config.example.js` یک کپی با نام `config.js` بسازید و مقدار `REPLACE_WITH_SUPABASE_PUBLISHABLE_KEY` را با آن عوض کنید.
-4. `config.js` در `.gitignore` است. هنگام انتشار روی GitHub Pages/Cloudflare Pages باید همین فایل در خروجی انتشار قرار بگیرد، ولی کلید secret هرگز نه.
+4. در نسخه‌ی منتشرشده، `config.js` فقط نشانی پروژه و کلید publishable را دارد؛ این کلید برای مرورگر طراحی شده و امنیت داده با RLS است. کلید secret هرگز نباید در GitHub یا برنامه قرار بگیرد.
 
 نشانی پروژه از قبل در نمونه‌ی کانفیگ هست:
 `https://cuvpickugwkjoaxlhnjc.supabase.co`
 
 ### ۵. انتشار برنامه
 
-فایل‌های ایستا (`index.html`, `app.js`, `gedcom.js`, `config.js`, `manifest.webmanifest`, `sw.js`, `icon.svg`) روی یک میزبان HTTPS منتشر می‌شوند. چون ریپوزیتوری خصوصی است، GitHub Pages ممکن است به پلن مناسب نیاز داشته باشد؛ Cloudflare Pages هم گزینه‌ی رایگان مناسبی است. بعد از انتشار، نشانی برنامه را در Supabase بخش **Authentication > URL Configuration** به‌عنوان Site URL و Redirect URL ثبت کنید.
+فایل‌های ایستا (`index.html`, `app.js`, `gedcom.js`, `config.js`, `manifest.webmanifest`, `sw.js`, `icon.svg`) با GitHub Pages از شاخه‌ی `main` منتشر می‌شوند. بعد از انتشار، نشانی برنامه را در Supabase بخش **Authentication > URL Configuration** به‌عنوان Site URL و Redirect URL ثبت کنید.
 
 ## ساخت حساب برای بستگان
 
