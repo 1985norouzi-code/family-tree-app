@@ -1,4 +1,4 @@
-const CACHE = 'family-tree-shell-v4';
+const CACHE = 'family-tree-shell-v5';
 const SHELL = ['./', './index.html', './app.js', './gedcom.js', './ui-helpers.js', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));

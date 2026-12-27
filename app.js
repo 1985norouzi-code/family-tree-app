@@ -153,7 +153,7 @@ async function enterApp(profile) {
     (branch ? ` ـ شاخه‌ی ${personLabel(branch)}` : '') +
     (demoMode ? ' ـ هیچ داده‌ای ذخیره نمی‌شود' : '');
   const isActiveAdmin = profile.role === 'admin' && profile.is_active !== false;
-  $('#usersTab').classList.toggle('hidden', !isActiveAdmin);
+  $('#usersTab').classList.remove('hidden'); // Non-admins see only their own account/access explanation.
   $('#addUserForm').classList.toggle('hidden', !isActiveAdmin);
   $('#auditTab').classList.toggle('hidden', profile.role !== 'admin');
   $('#personTab').classList.toggle('hidden', profile.role === 'viewer');
@@ -1015,6 +1015,7 @@ function validateNewUser(values) {
   if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(values.username)) {
     return 'نام کاربری باید ۳ تا ۳۲ نویسه و فقط شامل حروف انگلیسی کوچک، عدد، نقطه، خط تیره یا زیرخط باشد.';
   }
+  if (values.username === 'admin') return 'نام کاربری admin مخصوص مدیر اصلی است و برای کاربر تازه قابل استفاده نیست.';
   if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) return 'ایمیل معتبر نیست.';
   if (!values.password || values.password.length < 10) return 'رمز موقت باید دست‌کم ۱۰ نویسه باشد.';
   if (values.password !== values.password_confirm) return 'رمز موقت و تکرار آن یکی نیستند.';
@@ -1088,26 +1089,32 @@ $('#addUserForm').addEventListener('submit', async event => {
     const { password_confirm, ...payload } = values;
     const result = await invokeAdminUserFunction(payload);
     const temporaryPassword = values.password;
+    const createdProfile = result?.profile;
+    if (!createdProfile?.id || createdProfile.id === currentProfile.id ||
+        String(createdProfile.username || '').toLowerCase() !== values.username) {
+      throw new Error('پاسخ ساخت کاربر با درخواست یکی نبود؛ موفقیت ثبت نشد و اطلاعات ورود نمایش داده نمی‌شود. فهرست کاربران را بررسی کن.');
+    }
+    await refreshProfiles();
+    const listedProfile = profiles.find(profile =>
+      profile.id === createdProfile.id &&
+      String(profile.username || '').toLowerCase() === values.username);
+    if (!listedProfile || listedProfile.id === currentProfile.id) {
+      renderUsers();
+      throw new Error('کاربر تازه در فهرست کاربران پیدا نشد؛ ساخت موفق اعلام نمی‌شود. صفحه را تازه‌سازی و فهرست را بررسی کن.');
+    }
     form.reset();
     form.elements.role.value = 'viewer';
     setComboValue($('#newUserPersonSelect'), '');
     setComboValue($('#newUserBranchSelect'), '');
     updateNewUserRoleUi();
-    try {
-      await refreshProfiles();
-    } catch {
-      if (result?.profile && !profiles.some(profile => profile.id === result.profile.id)) {
-        profiles = [...profiles, result.profile];
-      }
-    }
     renderUsers();
     $('#statUsers').textContent = faNumber(profiles.length);
-    message.textContent = `کاربر ${result?.profile?.username || values.username} با دسترسی «${roleLabel(values.role)}» ساخته شد و در فهرست کاربران زیر دیده می‌شود.`;
+    message.textContent = `حساب جدید ${listedProfile.username} با دسترسی «${roleLabel(listedProfile.role)}» ساخته شد و در فهرست کاربران زیر دیده می‌شود.`;
     showLoginHandoff({
-      displayName: result?.profile?.display_name || values.display_name,
-      username: result?.profile?.username || values.username,
+      displayName: listedProfile.display_name || values.display_name,
+      username: listedProfile.username,
       password: temporaryPassword,
-      role: result?.profile?.role || values.role
+      role: listedProfile.role
     });
     clearPasswords();
   } catch (error) {
@@ -1124,6 +1131,9 @@ function renderUsers() {
   const isActiveAdmin = currentProfile?.role === 'admin' && currentProfile.is_active !== false;
   $('#addUserForm').classList.toggle('hidden', !isActiveAdmin);
   $('#userFilters').classList.toggle('hidden', !isActiveAdmin);
+  $('#usersIntro').textContent = isActiveAdmin
+    ? 'تو مدیر اصلی هستی. برای ساخت حساب، فقط از فرم سبز «افزودن کاربر تازه» استفاده کن. کارت‌های زیر حساب‌های موجودند و ویرایش آن‌ها کاربر جدید نمی‌سازد.'
+    : `حساب شما «${currentProfile?.username || ''}» با دسترسی «${roleLabel(currentProfile?.role)}» است: ${accessExplanation(currentProfile || {})}. فقط مدیر اصلی می‌تواند کاربر تازه بسازد یا دسترسی‌ها را تغییر دهد.`;
   updateNewUserRoleUi();
 
   const errorBox = $('#usersError');
@@ -1164,6 +1174,8 @@ function renderUsers() {
     const linkedPerson = personById(profile.person_id);
     const branch = personById(profile.branch_root_person_id);
     const isSelf = profile.id === currentProfile?.id;
+    const isMainAdmin = String(profile.username || '').toLowerCase() === 'admin';
+    const roleLocked = isMainAdmin || (isSelf && profile.role === 'admin');
     return `<article class="user-card ${isSelf && profile.role === 'admin' ? 'main-admin' : ''} ${profile.is_active ? '' : 'inactive'}" data-profile-row="${escapeHtml(profile.id)}">
       <h4>${escapeHtml(profile.display_name || 'بدون نام')}${isSelf && profile.role === 'admin' ? ' ـ مدیر اصلی' : isSelf ? ' ـ حساب شما' : ''}</h4>
       <div class="username">نام کاربری: <span dir="ltr">${escapeHtml(profile.username || 'ثبت نشده')}</span></div>
@@ -1178,18 +1190,19 @@ function renderUsers() {
         <div><b>تاریخ ساخت حساب:</b> ${escapeHtml(formatProfileDate(profile.created_at))}</div>
       </div>
       ${isActiveAdmin ? `<details class="user-edit">
-        <summary>ویرایش دسترسی و مشخصات</summary>
+        <summary>ویرایش حساب موجود ${escapeHtml(profile.username || '')}</summary>
+        <p class="edit-existing-warning">⚠️ ویرایش حساب موجود؛ این کاربر جدید نمی‌سازد.<br>نام کاربری این حساب: <span dir="ltr">${escapeHtml(profile.username || '')}</span></p>
         <div class="formgrid" style="margin-top:10px">
           <label>نام نمایشی<input data-field="display_name" value="${escapeHtml(profile.display_name || '')}"></label>
-          <label>سطح دسترسی<select data-field="role">${Object.entries(roleNames).map(([value,label]) =>
-            `<option value="${value}" ${profile.role === value ? 'selected' : ''}>${label} ـ ${roleDescriptions[value]}</option>`).join('')}</select></label>
+          <label>سطح دسترسی<select data-field="role" ${roleLocked ? 'disabled class="locked-field" title="نقش مدیر اصلی قفل است"' : ''}>${Object.entries(roleNames).map(([value,label]) =>
+            `<option value="${value}" ${profile.role === value ? 'selected' : ''}>${label} ـ ${roleDescriptions[value]}</option>`).join('')}</select>${roleLocked ? '<span class="small">نقش مدیر اصلی برای جلوگیری از قفل شدن حساب قفل است.</span>' : ''}</label>
           <label>شخص متناظر${profilePersonCombo(profile, 'person_id')}</label>
           <label>شخص شروع شاخه${profilePersonCombo(profile, 'branch_root_person_id')}</label>
         </div>
         <div class="user-actions" style="margin-top:12px">
-          <button type="button" data-save-profile="${escapeHtml(profile.id)}">ذخیره‌ی تغییرات</button>
+          <button type="button" data-save-profile="${escapeHtml(profile.id)}">ذخیره‌ی ویرایش حساب موجود ${escapeHtml(profile.username || '')}</button>
           <button type="button" class="secondary" data-reset-password="${escapeHtml(profile.id)}">ساخت رمز تازه</button>
-          <button type="button" class="secondary" data-toggle-active="${escapeHtml(profile.id)}" ${isSelf ? 'disabled title="نمی‌توانی حساب خودت را غیرفعال کنی"' : ''}>${profile.is_active ? 'غیرفعال کردن' : 'فعال کردن'}</button>
+          <button type="button" class="secondary" data-toggle-active="${escapeHtml(profile.id)}" ${isSelf || isMainAdmin ? 'disabled title="مدیر اصلی را نمی‌توان غیرفعال کرد"' : ''}>${profile.is_active ? 'غیرفعال کردن' : 'فعال کردن'}</button>
         </div>
       </details>` : ''}
     </article>`;
@@ -1207,17 +1220,42 @@ function renderUsers() {
         person_id: value('person_id').value || null,
         branch_root_person_id: value('branch_root_person_id').value || null
       };
+      const oldProfile = profiles.find(profile => profile.id === button.dataset.saveProfile);
+      if (!oldProfile) {
+        $('#usersMessage').textContent = 'حساب موجود پیدا نشد؛ چیزی ذخیره نشد.';
+        return;
+      }
+      // A disabled select is omitted from some form-like reads; preserve locked role explicitly.
+      if (String(oldProfile.username || '').toLowerCase() === 'admin' ||
+          (oldProfile.id === currentProfile.id && oldProfile.role === 'admin')) {
+        payload.role = 'admin';
+      }
       if (!payload.display_name) {
         $('#usersMessage').textContent = 'نام نمایشی نمی‌تواند خالی باشد.';
+        return;
+      }
+      if (oldProfile.id === currentProfile.id && oldProfile.role === 'admin' && payload.role !== 'admin') {
+        $('#usersMessage').textContent = 'نمی‌توانی نقش مدیر اصلی خودت را تغییر بدهی.';
+        return;
+      }
+      if (oldProfile.role === 'admin' && oldProfile.is_active && payload.role !== 'admin' &&
+          profiles.filter(profile => profile.role === 'admin' && profile.is_active).length <= 1) {
+        $('#usersMessage').textContent = 'آخرین مدیر فعال را نمی‌توان از مدیریت خارج کرد.';
         return;
       }
       if (payload.role === 'branch_editor' && !payload.branch_root_person_id) {
         $('#usersMessage').textContent = 'برای ویرایشگر شاخه باید شخص شروع شاخه انتخاب شود.';
         return;
       }
-      if (payload.role === 'admin' && button.dataset.saveProfile !== currentProfile.id &&
-          profiles.find(profile => profile.id === button.dataset.saveProfile)?.role !== 'admin' &&
-          !confirm('این کاربر مدیر کل می‌شود و به همه‌چیز دسترسی خواهد داشت. مطمئنی؟')) return;
+      const summary = [
+        'این ویرایش روی حساب موجود انجام می‌شود و کاربر جدید نمی‌سازد.',
+        `نام کاربری: ${oldProfile.username}`,
+        `نام نمایشی: «${oldProfile.display_name || ''}» ← «${payload.display_name}»`,
+        `سطح دسترسی: «${roleLabel(oldProfile.role)}» ← «${roleLabel(payload.role)}»`,
+        '',
+        'ذخیره شود؟'
+      ].join('\n');
+      if (!confirm(summary)) return;
       try {
         if (demoMode) {
           const profile = profiles.find(item => item.id === button.dataset.saveProfile);
@@ -1225,8 +1263,13 @@ function renderUsers() {
           if (profile.id === currentProfile.id) currentProfile = profile;
         } else {
           const client = await getSupabase();
-          const { error } = await client.from('profiles').update(payload).eq('id', button.dataset.saveProfile);
+          const { data: updated, error } = await client.from('profiles')
+            .update(payload).eq('id', button.dataset.saveProfile).select('*').single();
           if (error) throw error;
+          if (!updated || updated.id !== oldProfile.id || updated.username !== oldProfile.username ||
+              updated.display_name !== payload.display_name || updated.role !== payload.role) {
+            throw new Error('پاسخ ویرایش با حساب انتخاب‌شده یکی نبود؛ نتیجه را در فهرست بررسی کن.');
+          }
           await refreshProfiles();
         }
         renderUsers();
@@ -1264,7 +1307,7 @@ function renderUsers() {
   list.querySelectorAll('[data-toggle-active]').forEach(button => {
     button.addEventListener('click', async () => {
       const profile = profiles.find(item => item.id === button.dataset.toggleActive);
-      if (!profile || profile.id === currentProfile.id) return;
+      if (!profile || profile.id === currentProfile.id || String(profile.username || '').toLowerCase() === 'admin') return;
       if (demoMode) {
         profile.is_active = !profile.is_active;
         renderUsers();
