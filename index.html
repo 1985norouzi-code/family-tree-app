@@ -45,7 +45,7 @@ label{font-size:14px;font-weight:700}.wrap{max-width:1180px;margin:auto;padding:
 .duplicate-badge,.relation-badge{display:inline-block;border-radius:999px;padding:1px 7px;font-size:10px;line-height:1.7;margin-top:3px}.duplicate-badge{background:#fff3cd;color:#775a00}.relation-badge{background:#eef2ff;color:#43518f}
 .family-group{display:flex;flex-direction:column;align-items:center}.family-branch-label{color:var(--muted);font-size:11px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:2px 9px;margin-bottom:2px;white-space:nowrap}
 .tree-empty{padding:24px;color:var(--muted)}
-.add-user{border:1px solid #cfe0d2;background:#f6fbf7;border-radius:16px;padding:16px;margin:14px 0}.add-user h3{margin:0 0 6px;color:var(--green)}.admin-warning{background:#fff3cd;border:1px solid #ecd9a8;border-radius:12px;padding:10px 12px;line-height:1.9;font-size:13px}.user-actions{display:flex;gap:6px;flex-wrap:wrap}.user-actions button{padding:8px 10px;font-size:12px}
+.users-list-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:22px 0 8px}.users-list-head h3{margin:0;color:var(--green);font-size:21px}.role-counts{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}.role-count{background:#eef6ef;border:1px solid #cfe0d2;color:var(--green);border-radius:999px;padding:5px 10px;font-size:13px;font-weight:700}.user-filters{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin:12px 0}.users-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:14px}.user-card{border:1.5px solid #cfe0d2;border-radius:18px;padding:16px;background:#fff;box-shadow:0 4px 14px #2030280d}.user-card.main-admin{border-color:var(--gold);background:#fffdf5}.user-card.inactive{opacity:.72;background:#f7f7f7}.user-card h4{margin:0 0 5px;font-size:18px}.username{direction:ltr;text-align:right;font-weight:800;color:var(--green);overflow-wrap:anywhere}.access-badge{display:inline-block;border-radius:999px;padding:4px 10px;font-weight:800;font-size:13px;margin:7px 0}.access-viewer{background:#e8f3eb;color:#17603a}.access-contributor{background:#eef2ff;color:#344a9b}.access-branch_editor{background:#fff3cd;color:#775a00}.access-admin{background:#f3e5f5;color:#6a1b7a}.status-badge{display:inline-block;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:700;margin-inline-start:5px}.status-active{background:#dff3e4;color:#17603a}.status-inactive{background:#fde8e8;color:#8b1e1e}.user-meta{line-height:2;font-size:14px;margin-top:8px}.user-meta b{color:var(--green)}.user-edit{margin-top:13px;border-top:1px solid var(--line);padding-top:11px}.user-edit summary{cursor:pointer;font-weight:800;color:var(--green);padding:6px 0}.handoff{border:2px solid var(--gold);background:#fffaf0;border-radius:18px;padding:16px;margin:16px 0}.handoff h3{margin:0 0 8px;color:#775a00}.handoff textarea{direction:rtl;line-height:2;background:#fff}.add-user{border:1px solid #cfe0d2;background:#f6fbf7;border-radius:16px;padding:16px;margin:14px 0}.add-user h3{margin:0 0 6px;color:var(--green)}.admin-warning{background:#fff3cd;border:1px solid #ecd9a8;border-radius:12px;padding:10px 12px;line-height:1.9;font-size:13px}.user-actions{display:flex;gap:6px;flex-wrap:wrap}.user-actions button{padding:8px 10px;font-size:12px}
 .combobox{position:relative;margin-top:6px}.combobox input{margin-top:0;padding-left:42px}.combo-clear{position:absolute;left:5px;top:5px;width:34px;height:34px;padding:0;border-radius:9px;background:#e8efe9;color:var(--green);font-size:18px}.combo-list{position:absolute;z-index:30;right:0;left:0;top:calc(100% + 4px);max-height:300px;overflow:auto;background:#fff;border:1px solid #bfcfc2;border-radius:14px;box-shadow:0 16px 36px #2030282b;padding:6px}.combo-option{display:block;width:100%;text-align:right;background:#fff;color:var(--ink);font-weight:500;padding:10px 11px;border-radius:10px;line-height:1.8}.combo-option:hover,.combo-option.active{background:#e8f3eb}.combo-option .meta{display:block;color:var(--muted);font-size:12px}.combo-empty{padding:13px;color:var(--muted);line-height:1.9}.combo-selected{margin-top:5px;color:var(--green);font-size:12px;line-height:1.8;min-height:18px}td .combobox{min-width:210px}
 .person{background:#fff;border:2px solid var(--line);border-radius:18px;padding:15px;margin:12px 0;cursor:pointer;transition:.15s}.person:hover,.person.selected{border-color:var(--green2);transform:translateY(-2px)}
 .person .name{font-weight:800;font-size:18px}.person .meta{color:var(--muted);font-size:13px;margin-top:6px;line-height:1.8}
@@ -55,7 +55,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:11px;border-bottom:1px s
 .notice{border-right:5px solid var(--gold);background:#fffaf0;padding:14px;border-radius:12px;line-height:2}.hidden{display:none!important}
 .detail ul{line-height:2.1;padding-right:20px}.small{color:var(--muted);font-size:13px;line-height:1.9}.error{color:var(--danger);line-height:1.9}.ok{color:var(--green);line-height:1.9}
 .check{display:flex;gap:8px;align-items:center}.check input{width:auto;margin:0}code{direction:ltr;unicode-bidi:embed}
-@media(max-width:640px){.hero h1{font-size:27px}.wrap{padding:12px}.tree-person{width:108px;min-height:62px}.tree-canvas{padding:16px 14px 24px}.tree-canvas li{padding-inline:6px}}
+@media(max-width:640px){.hero h1{font-size:27px}.wrap{padding:12px}.user-filters{grid-template-columns:1fr}.users-grid{grid-template-columns:1fr}.user-card{padding:14px}.tree-person{width:108px;min-height:62px}.tree-canvas{padding:16px 14px 24px}.tree-canvas li{padding-inline:6px}}
 </style>
 </head>
 <body>
@@ -240,8 +240,8 @@ table{width:100%;border-collapse:collapse}th,td{padding:11px;border-bottom:1px s
           <label>نقش<select name="role" id="newUserRole">
             <option value="viewer" selected>بیننده ـ فقط خواندن</option>
             <option value="contributor">مشارکت‌کننده ـ پیشنهاد تغییر با تأیید مدیر</option>
-            <option value="branch_editor">ویرایشگر شاخه</option>
-            <option value="admin">مدیر کل</option>
+            <option value="branch_editor">ویرایشگر شاخه ـ ویرایش فقط شاخه‌ی خودش</option>
+            <option value="admin">مدیر کل ـ دسترسی کامل و مدیریت کاربران</option>
           </select></label>
           <label>رمز موقت<input name="password" type="password" required minlength="10" autocomplete="new-password"></label>
           <label>تکرار رمز موقت<input name="password_confirm" type="password" required minlength="10" autocomplete="new-password"></label>
@@ -264,11 +264,37 @@ table{width:100%;border-collapse:collapse}th,td{padding:11px;border-bottom:1px s
         <div class="actions"><button id="addUserBtn">ساخت کاربر</button></div>
         <p id="addUserMessage" class="ok" aria-live="polite"></p>
       </form>
-      <div style="overflow-x:auto">
-        <table><thead><tr><th>نام کاربری</th><th>نام</th><th>نقش</th><th>شخص</th><th>شروع شاخه</th><th>فعال</th><th>عملیات</th></tr></thead>
-        <tbody id="usersBody"></tbody></table>
+      <div id="loginHandoff" class="handoff hidden" role="status">
+        <h3>اطلاعات ورود کاربر تازه</h3>
+        <p class="small">این متن را فقط خصوصی برای خود کاربر بفرست. رمز موقت اینجا ذخیره نمی‌شود؛ بعد از کپی کردن یا بستن این کادر پاک می‌شود.</p>
+        <textarea id="loginHandoffText" rows="7" readonly></textarea>
+        <div class="actions">
+          <button type="button" id="copyHandoffBtn">کپی اطلاعات ورود</button>
+          <button type="button" class="secondary" id="dismissHandoffBtn">بستن و پاک کردن رمز</button>
+        </div>
+        <p id="handoffMessage" class="ok" aria-live="polite"></p>
       </div>
-      <p id="usersMessage" class="ok"></p>
+      <section id="usersListSection" aria-label="فهرست کاربران">
+        <div class="users-list-head">
+          <h3>فهرست کاربران و سطح دسترسی</h3>
+          <span id="usersTotal" class="role-count"></span>
+        </div>
+        <p class="small">همه‌ی کاربرانی که ساخته‌ای این زیر دیده می‌شوند. روی «ویرایش دسترسی و مشخصات» هر کارت بزن تا نقش، شخص متناظر یا شاخه‌اش را تغییر بدهی.</p>
+        <div id="roleCounts" class="role-counts"></div>
+        <div class="user-filters" id="userFilters">
+          <label>جست‌وجوی کاربر<input id="userSearch" type="search" placeholder="نام، نام کاربری یا سطح دسترسی..."></label>
+          <label>فیلتر سطح دسترسی<select id="userRoleFilter">
+            <option value="">همه‌ی دسترسی‌ها</option>
+            <option value="viewer">بیننده ـ فقط خواندن</option>
+            <option value="contributor">مشارکت‌کننده ـ پیشنهاد تغییر با تأیید مدیر</option>
+            <option value="branch_editor">ویرایشگر شاخه ـ فقط شاخه‌ی خودش</option>
+            <option value="admin">مدیر کل ـ دسترسی کامل</option>
+          </select></label>
+        </div>
+        <p id="usersError" class="error hidden" role="alert"></p>
+        <div id="usersList" class="users-grid"></div>
+      </section>
+      <p id="usersMessage" class="ok" aria-live="polite"></p>
     </section>
 
     <section id="tab-audit" class="tab card hidden">

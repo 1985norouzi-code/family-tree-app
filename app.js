@@ -9,6 +9,12 @@ const roleNames = {
   contributor: 'مشارکت‌کننده با تأیید مدیر',
   viewer: 'بیننده'
 };
+const roleDescriptions = {
+  admin: 'دسترسی کامل به درخت و مدیریت کاربران',
+  branch_editor: 'فقط شاخه‌ی تعیین‌شده‌ی خودش را ویرایش می‌کند',
+  contributor: 'تغییر پیشنهاد می‌دهد و مدیر باید تأیید کند',
+  viewer: 'فقط می‌بیند و می‌خواند؛ نمی‌تواند چیزی را تغییر دهد'
+};
 const relationNames = {
   biological: 'زیستی',
   step: 'ناتنی',
@@ -23,6 +29,7 @@ let persons = [];
 let families = [];
 let familyChildren = [];
 let profiles = [];
+let profilesError = '';
 let changeRequests = [];
 let auditRows = [];
 let selectedId = null;
@@ -95,7 +102,12 @@ async function loadData() {
     persons = structuredClone(demoPersons);
     families = structuredClone(demoFamilies);
     familyChildren = structuredClone(demoLinks);
-    profiles = [currentProfile];
+    profiles = [
+      { ...currentProfile, created_at: '2026-12-27T10:00:00Z' },
+      { id:'demo-viewer', username:'viewer.demo', display_name:'بیننده‌ی نمونه', role:'viewer', person_id:'demo-6', branch_root_person_id:null, is_active:true, created_at:'2026-12-27T11:00:00Z' },
+      { id:'demo-editor', username:'branch.demo', display_name:'ویرایشگر شاخه‌ی نمونه', role:'branch_editor', person_id:'demo-3', branch_root_person_id:'demo-3', is_active:true, created_at:'2026-12-27T12:00:00Z' },
+      { id:'demo-contributor', username:'helper.demo', display_name:'مشارکت‌کننده‌ی نمونه', role:'contributor', person_id:'demo-4', branch_root_person_id:null, is_active:false, created_at:'2026-12-27T13:00:00Z' }
+    ];
     changeRequests = [];
     auditRows = [];
     selectedId = selectedId || 'demo-6';
@@ -114,9 +126,16 @@ async function loadData() {
     queries.push(client.from('change_log').select('*').order('created_at', { ascending: false }).limit(100));
   }
   const results = await Promise.all(queries);
-  const failed = results.find(result => result.error);
+  const failed = results.find((result, index) => index !== 3 && result.error);
   if (failed) throw failed.error;
-  [persons, families, familyChildren, profiles, changeRequests] = results.map(result => result.data || []);
+  [persons, families, familyChildren, , changeRequests] = results.map(result => result.data || []);
+  if (results[3].error) {
+    profilesError = `فهرست کاربران خوانده نشد: ${results[3].error.message || 'خطای نامشخص'}`;
+    profiles = currentProfile ? [currentProfile] : [];
+  } else {
+    profilesError = '';
+    profiles = results[3].data || [];
+  }
   auditRows = results[5]?.data || [];
   if (!selectedId || !personById(selectedId)) selectedId = persons[0]?.id || null;
   render();
@@ -901,6 +920,72 @@ function renderRequests() {
   });
 }
 
+
+function roleLabel(role) { return roleNames[role] || role || 'نامشخص'; }
+function accessExplanation(profile) {
+  if (profile.role === 'branch_editor') {
+    const branch = personById(profile.branch_root_person_id);
+    return branch
+      ? `فقط شاخه‌ی ${personLabel(branch)} را ویرایش می‌کند`
+      : 'شاخه‌اش هنوز تعیین نشده است';
+  }
+  return roleDescriptions[profile.role] || '';
+}
+function formatProfileDate(value) {
+  if (!value) return 'ثبت نشده';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'ثبت نشده' : date.toLocaleDateString('fa-IR');
+}
+async function refreshProfiles() {
+  if (demoMode) { profilesError = ''; return profiles; }
+  const client = await getSupabase();
+  const { data, error } = await client.from('profiles').select('*').order('display_name');
+  if (error) {
+    profilesError = `فهرست کاربران خوانده نشد: ${error.message || 'خطای نامشخص'}`;
+    throw new Error(profilesError);
+  }
+  profilesError = '';
+  profiles = data || [];
+  const mine = profiles.find(profile => profile.id === currentProfile?.id);
+  if (mine) currentProfile = mine;
+  return profiles;
+}
+function showLoginHandoff({ displayName, username, password, role }) {
+  const appUrl = location.href.split('#')[0].split('?')[0];
+  const lines = [
+    `سلام ${displayName}،`,
+    demoMode ? 'این اطلاعات فقط برای حالت نمایش است و حساب واقعی ساخته نشده است.' : 'حساب تو در شجره‌ی خانواده ساخته شد.',
+    `نشانی ورود: ${appUrl}`,
+    `نام کاربری: ${username}`,
+    `رمز موقت: ${password}`,
+    `سطح دسترسی: ${roleLabel(role)} ـ ${roleDescriptions[role] || ''}`,
+    'لطفاً این اطلاعات را خصوصی نگه دار.'
+  ];
+  $('#loginHandoffText').value = lines.join('\n');
+  $('#handoffMessage').textContent = '';
+  $('#loginHandoff').classList.remove('hidden');
+  $('#loginHandoff').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function clearLoginHandoff(message = '') {
+  $('#loginHandoffText').value = '';
+  $('#loginHandoff').classList.add('hidden');
+  if (message) $('#usersMessage').textContent = message;
+}
+$('#dismissHandoffBtn').addEventListener('click', () =>
+  clearLoginHandoff('کادر اطلاعات ورود بسته و رمز موقت از صفحه پاک شد.'));
+$('#copyHandoffBtn').addEventListener('click', async () => {
+  const text = $('#loginHandoffText').value;
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    $('#loginHandoffText').select();
+    document.execCommand('copy');
+  }
+  clearLoginHandoff('اطلاعات ورود کپی شد و رمز موقت از صفحه پاک شد؛ آن را فقط خصوصی برای کاربر بفرست.');
+});
+$('#userSearch').addEventListener('input', renderUsers);
+$('#userRoleFilter').addEventListener('change', renderUsers);
 function profilePersonCombo(profile, field) {
   const selected = profile[field] || '';
   return `<div class="combobox profile-combo" data-profile-combo="${escapeHtml(profile.id)}:${field}">
@@ -987,12 +1072,13 @@ $('#addUserForm').addEventListener('submit', async event => {
       id: `demo-user-${Date.now()}`, username: values.username,
       display_name: values.display_name, role: values.role,
       person_id: values.person_id, branch_root_person_id: values.branch_root_person_id,
-      is_active: true
+      is_active: true, created_at: new Date().toISOString()
     }];
-    clearPasswords();
-    message.textContent = 'در حالت نمایش، ساخت کاربر فقط شبیه‌سازی شد؛ رمز ذخیره یا فرستاده نشد و حساب واقعی ساخته نشد.';
+    message.textContent = 'در حالت نمایش، کاربر نمونه به فهرست زیر اضافه شد؛ حساب واقعی ساخته نشد.';
     renderUsers();
     $('#statUsers').textContent = faNumber(profiles.length);
+    showLoginHandoff({ displayName: values.display_name, username: values.username, password: values.password, role: values.role });
+    clearPasswords();
     return;
   }
 
@@ -1001,14 +1087,29 @@ $('#addUserForm').addEventListener('submit', async event => {
   try {
     const { password_confirm, ...payload } = values;
     const result = await invokeAdminUserFunction(payload);
-    clearPasswords();
+    const temporaryPassword = values.password;
     form.reset();
     form.elements.role.value = 'viewer';
     setComboValue($('#newUserPersonSelect'), '');
     setComboValue($('#newUserBranchSelect'), '');
     updateNewUserRoleUi();
-    await loadData();
-    message.textContent = `کاربر ${result?.profile?.username || values.username} با نقش ${roleNames[values.role]} ساخته و فعال شد. رمز موقت را امن به خودش بده.`;
+    try {
+      await refreshProfiles();
+    } catch {
+      if (result?.profile && !profiles.some(profile => profile.id === result.profile.id)) {
+        profiles = [...profiles, result.profile];
+      }
+    }
+    renderUsers();
+    $('#statUsers').textContent = faNumber(profiles.length);
+    message.textContent = `کاربر ${result?.profile?.username || values.username} با دسترسی «${roleLabel(values.role)}» ساخته شد و در فهرست کاربران زیر دیده می‌شود.`;
+    showLoginHandoff({
+      displayName: result?.profile?.display_name || values.display_name,
+      username: result?.profile?.username || values.username,
+      password: temporaryPassword,
+      role: result?.profile?.role || values.role
+    });
+    clearPasswords();
   } catch (error) {
     clearPasswords();
     message.textContent = error.message || 'ساخت کاربر انجام نشد.';
@@ -1019,36 +1120,85 @@ $('#addUserForm').addEventListener('submit', async event => {
 });
 
 function renderUsers() {
-  const body = $('#usersBody');
+  const list = $('#usersList');
   const isActiveAdmin = currentProfile?.role === 'admin' && currentProfile.is_active !== false;
   $('#addUserForm').classList.toggle('hidden', !isActiveAdmin);
+  $('#userFilters').classList.toggle('hidden', !isActiveAdmin);
   updateNewUserRoleUi();
-  if (!isActiveAdmin) {
-    body.innerHTML = '';
+
+  const errorBox = $('#usersError');
+  errorBox.textContent = profilesError || '';
+  errorBox.classList.toggle('hidden', !profilesError);
+
+  const visibleProfiles = isActiveAdmin ? profiles : profiles.filter(profile => profile.id === currentProfile?.id);
+  $('#usersTotal').textContent = `${faNumber(visibleProfiles.length)} کاربر`;
+  $('#roleCounts').innerHTML = isActiveAdmin
+    ? Object.keys(roleNames).map(role =>
+        `<span class="role-count">${escapeHtml(roleLabel(role))}: ${faNumber(profiles.filter(profile => profile.role === role).length)}</span>`).join('')
+    : '';
+
+  const query = ($('#userSearch').value || '').trim().toLocaleLowerCase('fa-IR');
+  const roleFilter = $('#userRoleFilter').value;
+  const roleOrder = { admin: 0, branch_editor: 1, contributor: 2, viewer: 3 };
+  const filtered = visibleProfiles
+    .filter(profile => !roleFilter || profile.role === roleFilter)
+    .filter(profile => {
+      if (!query) return true;
+      const haystack = [profile.display_name, profile.username, roleLabel(profile.role), accessExplanation(profile)]
+        .join(' ').toLocaleLowerCase('fa-IR');
+      return haystack.includes(query);
+    })
+    .sort((x, y) =>
+      (y.id === currentProfile?.id) - (x.id === currentProfile?.id) ||
+      (roleOrder[x.role] ?? 9) - (roleOrder[y.role] ?? 9) ||
+      String(x.display_name || '').localeCompare(String(y.display_name || ''), 'fa'));
+
+  if (!filtered.length) {
+    list.innerHTML = `<p class="notice">${profilesError
+      ? 'به‌علت خطای بالا فهرست کامل کاربران در دسترس نیست.'
+      : 'کاربری با این جست‌وجو یا فیلتر پیدا نشد.'}</p>`;
     return;
   }
-  body.innerHTML = profiles.map(profile => `<tr data-profile-row="${escapeHtml(profile.id)}">
-    <td dir="ltr">${escapeHtml(profile.username)}</td>
-    <td><input data-field="display_name" value="${escapeHtml(profile.display_name)}"></td>
-    <td><select data-field="role">${Object.entries(roleNames).map(([value,label]) =>
-      `<option value="${value}" ${profile.role === value ? 'selected' : ''}>${label}</option>`).join('')}</select></td>
-    <td>${profilePersonCombo(profile, 'person_id')}</td>
-    <td>${profilePersonCombo(profile, 'branch_root_person_id')}</td>
-    <td><input type="checkbox" data-field="is_active" ${profile.is_active ? 'checked' : ''} disabled style="width:auto" aria-label="وضعیت فعال"></td>
-    <td><div class="user-actions">
-      <button type="button" data-save-profile="${escapeHtml(profile.id)}">ذخیره</button>
-      <button type="button" class="secondary" data-reset-password="${escapeHtml(profile.id)}">رمز تازه</button>
-      <button type="button" class="secondary" data-toggle-active="${escapeHtml(profile.id)}" ${profile.id === currentProfile.id ? 'disabled title="نمی‌توانی حساب خودت را غیرفعال کنی"' : ''}>${profile.is_active ? 'غیرفعال کردن' : 'فعال کردن'}</button>
-    </div></td>
-  </tr>`).join('');
-  body.querySelectorAll('.profile-combo').forEach(element =>
+
+  list.innerHTML = filtered.map(profile => {
+    const linkedPerson = personById(profile.person_id);
+    const branch = personById(profile.branch_root_person_id);
+    const isSelf = profile.id === currentProfile?.id;
+    return `<article class="user-card ${isSelf && profile.role === 'admin' ? 'main-admin' : ''} ${profile.is_active ? '' : 'inactive'}" data-profile-row="${escapeHtml(profile.id)}">
+      <h4>${escapeHtml(profile.display_name || 'بدون نام')}${isSelf && profile.role === 'admin' ? ' ـ مدیر اصلی' : isSelf ? ' ـ حساب شما' : ''}</h4>
+      <div class="username">نام کاربری: <span dir="ltr">${escapeHtml(profile.username || 'ثبت نشده')}</span></div>
+      <div>
+        <span class="access-badge access-${escapeHtml(profile.role)}">${escapeHtml(roleLabel(profile.role))}</span>
+        <span class="status-badge ${profile.is_active ? 'status-active' : 'status-inactive'}">${profile.is_active ? 'فعال' : 'غیرفعال'}</span>
+      </div>
+      <div class="user-meta">
+        <div><b>دسترسی:</b> ${escapeHtml(accessExplanation(profile))}</div>
+        <div><b>شخص متناظر:</b> ${linkedPerson ? escapeHtml(personLabel(linkedPerson)) : 'انتخاب نشده'}</div>
+        <div><b>شروع شاخه:</b> ${branch ? escapeHtml(personLabel(branch)) : 'ندارد'}</div>
+        <div><b>تاریخ ساخت حساب:</b> ${escapeHtml(formatProfileDate(profile.created_at))}</div>
+      </div>
+      ${isActiveAdmin ? `<details class="user-edit">
+        <summary>ویرایش دسترسی و مشخصات</summary>
+        <div class="formgrid" style="margin-top:10px">
+          <label>نام نمایشی<input data-field="display_name" value="${escapeHtml(profile.display_name || '')}"></label>
+          <label>سطح دسترسی<select data-field="role">${Object.entries(roleNames).map(([value,label]) =>
+            `<option value="${value}" ${profile.role === value ? 'selected' : ''}>${label} ـ ${roleDescriptions[value]}</option>`).join('')}</select></label>
+          <label>شخص متناظر${profilePersonCombo(profile, 'person_id')}</label>
+          <label>شخص شروع شاخه${profilePersonCombo(profile, 'branch_root_person_id')}</label>
+        </div>
+        <div class="user-actions" style="margin-top:12px">
+          <button type="button" data-save-profile="${escapeHtml(profile.id)}">ذخیره‌ی تغییرات</button>
+          <button type="button" class="secondary" data-reset-password="${escapeHtml(profile.id)}">ساخت رمز تازه</button>
+          <button type="button" class="secondary" data-toggle-active="${escapeHtml(profile.id)}" ${isSelf ? 'disabled title="نمی‌توانی حساب خودت را غیرفعال کنی"' : ''}>${profile.is_active ? 'غیرفعال کردن' : 'فعال کردن'}</button>
+        </div>
+      </details>` : ''}
+    </article>`;
+  }).join('');
+
+  list.querySelectorAll('.profile-combo').forEach(element =>
     setComboItems(element, personComboItems(persons), { emptyLabel: 'بدون شخص' }));
-  body.querySelectorAll('[data-save-profile]').forEach(button => {
+  list.querySelectorAll('[data-save-profile]').forEach(button => {
     button.addEventListener('click', async () => {
-      if (demoMode) {
-        $('#usersMessage').textContent = 'در حالت نمایش چیزی ذخیره نمی‌شود.';
-        return;
-      }
       const row = button.closest('[data-profile-row]');
       const value = field => row.querySelector(`[data-field="${field}"]`);
       const payload = {
@@ -1057,6 +1207,10 @@ function renderUsers() {
         person_id: value('person_id').value || null,
         branch_root_person_id: value('branch_root_person_id').value || null
       };
+      if (!payload.display_name) {
+        $('#usersMessage').textContent = 'نام نمایشی نمی‌تواند خالی باشد.';
+        return;
+      }
       if (payload.role === 'branch_editor' && !payload.branch_root_person_id) {
         $('#usersMessage').textContent = 'برای ویرایشگر شاخه باید شخص شروع شاخه انتخاب شود.';
         return;
@@ -1065,17 +1219,25 @@ function renderUsers() {
           profiles.find(profile => profile.id === button.dataset.saveProfile)?.role !== 'admin' &&
           !confirm('این کاربر مدیر کل می‌شود و به همه‌چیز دسترسی خواهد داشت. مطمئنی؟')) return;
       try {
-        const client = await getSupabase();
-        const { error } = await client.from('profiles').update(payload).eq('id', button.dataset.saveProfile);
-        if (error) throw error;
-        $('#usersMessage').textContent = 'حساب کاربر ذخیره شد.';
-        await loadData();
+        if (demoMode) {
+          const profile = profiles.find(item => item.id === button.dataset.saveProfile);
+          Object.assign(profile, payload);
+          if (profile.id === currentProfile.id) currentProfile = profile;
+        } else {
+          const client = await getSupabase();
+          const { error } = await client.from('profiles').update(payload).eq('id', button.dataset.saveProfile);
+          if (error) throw error;
+          await refreshProfiles();
+        }
+        renderUsers();
+        $('#usersMessage').textContent = 'مشخصات و سطح دسترسی کاربر ذخیره شد.';
       } catch (error) {
         $('#usersMessage').textContent = error.message;
+        renderUsers();
       }
     });
   });
-  body.querySelectorAll('[data-reset-password]').forEach(button => {
+  list.querySelectorAll('[data-reset-password]').forEach(button => {
     button.addEventListener('click', async () => {
       const profile = profiles.find(item => item.id === button.dataset.resetPassword);
       if (demoMode) {
@@ -1092,29 +1254,33 @@ function renderUsers() {
       }
       try {
         await invokeAdminUserFunction({ action: 'reset_password', user_id: profile.id, password });
-        $('#usersMessage').textContent = `رمز ${profile.username} عوض شد؛ رمز تازه را امن به خودش بده.`;
+        $('#usersMessage').textContent = `رمز ${profile.username} عوض شد.`;
+        showLoginHandoff({ displayName: profile.display_name, username: profile.username, password, role: profile.role });
       } catch (error) {
         $('#usersMessage').textContent = error.message;
       }
     });
   });
-  body.querySelectorAll('[data-toggle-active]').forEach(button => {
+  list.querySelectorAll('[data-toggle-active]').forEach(button => {
     button.addEventListener('click', async () => {
       const profile = profiles.find(item => item.id === button.dataset.toggleActive);
       if (!profile || profile.id === currentProfile.id) return;
       if (demoMode) {
         profile.is_active = !profile.is_active;
         renderUsers();
+        $('#usersMessage').textContent = profile.is_active ? 'حساب نمونه فعال شد.' : 'حساب نمونه غیرفعال شد.';
         return;
       }
       const nextActive = !profile.is_active;
       if (!confirm(nextActive ? `حساب ${profile.username} فعال شود؟` : `حساب ${profile.username} غیرفعال شود؟`)) return;
       try {
         await invokeAdminUserFunction({ action: 'set_active', user_id: profile.id, is_active: nextActive });
+        await refreshProfiles();
+        renderUsers();
         $('#usersMessage').textContent = nextActive ? 'حساب فعال شد.' : 'حساب غیرفعال شد.';
-        await loadData();
       } catch (error) {
         $('#usersMessage').textContent = error.message;
+        renderUsers();
       }
     });
   });
